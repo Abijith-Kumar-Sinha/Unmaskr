@@ -418,17 +418,13 @@ function unwrapRedirect(u: URL): URL {
   return u
 }
 
-// Webmail is where phishing links arrive, so 'risky' (not only 'fake') links get
-// a badge there. Elsewhere only clear fakes are badged, so ordinary pages are not
-// covered in warnings; a risky site still gets the warning bar if it is opened.
-const WEBMAIL = /^(mail\.google\.com|outlook\.(live|office|office365)\.com|mail\.yahoo\.com|mail\.proton\.me)$/
+const SIDE_SITE_CATEGORIES = new Set(['Bank', 'Payments', 'Finance', 'Insurance', 'Government'])
 
 const linkInput = (u: URL) => (u.username ? `${u.protocol}//${u.username}${u.password ? ':' + u.password : ''}@${u.host}/` : u.hostname)
 
 async function scanLinks() {
   ensureLinkStyle()
   const here = pageHost()
-  const badgeRisky = WEBMAIL.test(here)
   const anchors = document.querySelectorAll<HTMLAnchorElement>('a[href]')
   let flagged = 0
   // Pass 1: collect the new links; pass 2 (after one batched engine call) flags them.
@@ -465,6 +461,15 @@ async function scanLinks() {
   }
   await ask(reqs)
   const got = (op: Op, input: string) => cache.get(op + '|' + input) ?? null
+  // On the official site of a regulated brand (bank, payments, finance, insurance,
+  // government), an AMBER link to that same brand is its own side site
+  // (icicibank.com -> icicibankusa.com, paytm.com -> paytminsurance.co.in). Narrow on
+  // purpose: never for red links, homoglyphs or the @ trick, and never on social /
+  // tech / media brands, where users post content (a Facebook post linking to a fake
+  // "Facebook" site must still be badged).
+  const pageBrandName = (await ask([{ op: 'official', input: here }]))[0] as string | null
+  const pageBrand = pageBrandName ? BRANDS.find((b) => b.name === pageBrandName) : undefined
+  const ownSideSites = !!pageBrand && SIDE_SITE_CATEGORIES.has(pageBrand.category)
 
   for (const { a, u, host, shown } of todo) {
     // Text shows a brand's address, but the link goes somewhere else. (A link back
@@ -482,7 +487,7 @@ async function scanLinks() {
     const v = got('analyze', linkInput(u)) as Verdict | null
     if (!v || v.level === 'safe') continue
     const danger = v.level === 'dangerous'
-    if (!danger && !badgeRisky) continue
+    if (ownSideSites && !danger && v.brand?.name === pageBrandName && !v.homoglyphs.length && !u.username) continue
     flagLink(a, danger, danger ? '⚠ fake' : '⚠ risky',
       `Unmaskr: ${v.host} ${danger ? 'looks like a fake of' : 'may imitate'} ${v.brand ? v.brand.name : 'a brand'} (risk ${v.score}/100)`)
     flagged++

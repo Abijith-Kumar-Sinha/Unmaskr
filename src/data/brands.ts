@@ -27,7 +27,7 @@ export const BRANDS: Brand[] = [
   { name: 'HDFC Bank', core: 'hdfcbank', domain: 'hdfcbank.com', category: 'Bank' },
   // Country sites linked from icicibank.com's own homepage.
   { name: 'ICICI Bank', core: 'icicibank', domain: 'icicibank.com', category: 'Bank',
-    altDomains: ['icicibank.ca', 'icicibank.co.uk', 'icicibank.de', 'icicibank.hk', 'icicibank.bh', 'icicibank.ae', 'icicibank.com.sg'] },
+    altDomains: ['icicibank.ca', 'icicibank.co.uk', 'icicibank.de', 'icicibank.hk', 'icicibank.bh', 'icicibank.ae', 'icicibank.com.sg', 'icici.bank.in'] },
   { name: 'Axis Bank', core: 'axisbank', domain: 'axisbank.com', category: 'Bank', altDomains: ['axisbank.co.in'] },
   { name: 'Kotak', core: 'kotak', domain: 'kotak.com', category: 'Bank',
     altDomains: ['kotaksecurities.com', 'kotaklife.com', 'kotakmf.com', 'kotakbank.com'] },

@@ -1,0 +1,1989 @@
+{
+ "summary": {
+  "visited": 327,
+  "loaded": 220,
+  "pagesWithAnyWarning": 1,
+  "blocks": 0,
+  "bars": 0,
+  "flaggedLinks": 1,
+  "seconds": 359
+ },
+ "pages": [
+  {
+   "url": "https://gtld-servers.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://gstatic.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.gstatic.com/"
+  },
+  {
+   "url": "https://google.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.google.com/"
+  },
+  {
+   "url": "https://cloudflare.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cloudflare.com/"
+  },
+  {
+   "url": "https://googleapis.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://googleapis.com/"
+  },
+  {
+   "url": "https://facebook.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.facebook.com/"
+  },
+  {
+   "url": "https://youtube.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.youtube.com/"
+  },
+  {
+   "url": "https://microsoft.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.microsoft.com/en-in"
+  },
+  {
+   "url": "https://akamai.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://amazonaws.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://aws.amazon.com/"
+  },
+  {
+   "url": "https://ezviz7.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://apple.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.apple.com/"
+  },
+  {
+   "url": "https://twitter.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://instagram.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.instagram.com/"
+  },
+  {
+   "url": "https://fbcdn.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.facebook.com/"
+  },
+  {
+   "url": "https://googlevideo.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://googletagmanager.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://googletagmanager.com/"
+  },
+  {
+   "url": "https://mail.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://mail.ru/"
+  },
+  {
+   "url": "https://linkedin.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.linkedin.com/"
+  },
+  {
+   "url": "https://akamaiedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://akadns.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://live.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.microsoft.com/en-us/microsoft-365/outlook/email-and-calendar-software-microsoft-outlook?deeplink=%2Fmail%2F&sdf=0&sessionId=2bcb2fec-a7dc-441d-a5b1-5ca2f5315fc0"
+  },
+  {
+   "url": "https://dzen.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://dzen.ru/"
+  },
+  {
+   "url": "https://office.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://m365.cloud.microsoft/"
+  },
+  {
+   "url": "https://hicloudcam.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://wikipedia.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.wikipedia.org/"
+  },
+  {
+   "url": "https://domaincontrol.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://amazon.com",
+   "block": null,
+   "bar": null,
+   "links": [
+    {
+     "kind": "warn",
+     "label": "\u26a0 risky",
+     "why": "Unmaskr: go.thehub-amazon.com may imitate Amazon (risk 32/100)",
+     "href": "https://go.thehub-amazon.com/amazon-hub-locker",
+     "text": "Host an Amazon Hub"
+    }
+   ],
+   "final": "https://www.amazon.com/"
+  },
+  {
+   "url": "https://github.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://github.com/"
+  },
+  {
+   "url": "https://azure.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://azure.microsoft.com/en-us"
+  },
+  {
+   "url": "https://bing.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.bing.com/?toWww=1&redig=7B00EDD1A7DB42C197984D0CC5D2D119"
+  },
+  {
+   "url": "https://doubleclick.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://marketingplatform.google.com/about/enterprise/"
+  },
+  {
+   "url": "https://googleusercontent.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://googleusercontent.com/"
+  },
+  {
+   "url": "https://microsoftonline.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://trafficmanager.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://apple-dns.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://aaplimg.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://office.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://whatsapp.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.whatsapp.com/"
+  },
+  {
+   "url": "https://fastly.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.fastly.com/"
+  },
+  {
+   "url": "https://appsflyersdk.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://appsflyersdk.com/"
+  },
+  {
+   "url": "https://netflix.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.netflix.com/"
+  },
+  {
+   "url": "https://wordpress.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://wordpress.org/"
+  },
+  {
+   "url": "https://ripn.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://skype.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://teams.live.com/free"
+  },
+  {
+   "url": "https://digicert.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.digicert.com/"
+  },
+  {
+   "url": "https://cloudfront.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://goo.gl",
+   "error": "Error"
+  },
+  {
+   "url": "https://youtu.be",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.youtube.com/?feature=youtu.be"
+  },
+  {
+   "url": "https://x.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://sharepoint.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.microsoft.com/en-in/microsoft-365/sharepoint/collaboration?ms.officeurl=sharepoint"
+  },
+  {
+   "url": "https://pinterest.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.pinterest.com/"
+  },
+  {
+   "url": "https://gandi.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.gandi.net/en-US"
+  },
+  {
+   "url": "https://whatsapp.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.whatsapp.com/"
+  },
+  {
+   "url": "https://windowsupdate.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://tiktok.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://googlesyndication.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.google.com/"
+  },
+  {
+   "url": "https://icloud.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.icloud.com/"
+  },
+  {
+   "url": "https://cloud.microsoft",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://m365.cloud.microsoft/"
+  },
+  {
+   "url": "https://msn.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.msn.com/en-in"
+  },
+  {
+   "url": "https://gvt1.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://yahoo.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.yahoo.com/"
+  },
+  {
+   "url": "https://windows.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://spotify.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://open.spotify.com/"
+  },
+  {
+   "url": "https://adobe.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.adobe.com/"
+  },
+  {
+   "url": "https://googledomains.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://domains.google/"
+  },
+  {
+   "url": "https://chatgpt.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://chatgpt.com/"
+  },
+  {
+   "url": "https://ntp.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.ntp.org/"
+  },
+  {
+   "url": "https://akam.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://wa.me",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://api.whatsapp.com/"
+  },
+  {
+   "url": "https://tiktokcdn.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://vimeo.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://vimeo.com/watch-home?lohp=1"
+  },
+  {
+   "url": "https://gvt2.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://pv-cdn.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://roblox.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.roblox.com/"
+  },
+  {
+   "url": "https://qq.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://myfritz.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://sso.myfritz.net/"
+  },
+  {
+   "url": "https://baidu.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://edgekey.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://ytimg.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://zoom.us",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.zoom.com/?cms_guid=false"
+  },
+  {
+   "url": "https://tiktokv.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://tiktokv.com/"
+  },
+  {
+   "url": "https://cloudflare.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://cloudflare.net/"
+  },
+  {
+   "url": "https://cloudflare-dns.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://one.one.one.one/dns/"
+  },
+  {
+   "url": "https://workers.dev",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cloudflare.com/products/workers/"
+  },
+  {
+   "url": "https://cdninstagram.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://yandex.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://ya.ru/"
+  },
+  {
+   "url": "https://windows.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.microsoft.com/en-in/windows/?r=1"
+  },
+  {
+   "url": "https://nginx.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://nginx.org/"
+  },
+  {
+   "url": "https://mozilla.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.mozilla.org/en-US/"
+  },
+  {
+   "url": "https://nic.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.nic.ru/"
+  },
+  {
+   "url": "https://edgesuite.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://opera.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.opera.com/"
+  },
+  {
+   "url": "https://samsung.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.samsung.com/in/"
+  },
+  {
+   "url": "https://yandex.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://dzen.ru/?yredirect=true"
+  },
+  {
+   "url": "https://nginx.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.f5.com/products/nginx"
+  },
+  {
+   "url": "https://wordpress.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://wordpress.com/"
+  },
+  {
+   "url": "https://sentry.io",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://sentry.io/welcome/"
+  },
+  {
+   "url": "https://okcdn.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://st.okcdn.ru/"
+  },
+  {
+   "url": "https://reddit.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.reddit.com/?solution=70292004fa40d88270292004fa40d882&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331bc73a15ef58b10210733ee48de735cdb&jsc_orig_r="
+  },
+  {
+   "url": "https://root-servers.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://google-analytics.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://marketingplatform.google.com/about/analytics/"
+  },
+  {
+   "url": "https://t.me",
+   "error": "Error"
+  },
+  {
+   "url": "https://bit.ly",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://bitly.com/"
+  },
+  {
+   "url": "https://a2z.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://discord.gg",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://discord.com/"
+  },
+  {
+   "url": "https://office365.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://office365.com/"
+  },
+  {
+   "url": "https://criteo.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.criteo.com/"
+  },
+  {
+   "url": "https://ui.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://ui.com/"
+  },
+  {
+   "url": "https://gwfb.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://trbcdn.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://europa.eu",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://european-union.europa.eu/index_en"
+  },
+  {
+   "url": "https://blogspot.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.blogger.com/about/?bpli=1"
+  },
+  {
+   "url": "https://vedcdnlb.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://b-cdn.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://bunny.net/"
+  },
+  {
+   "url": "https://googleadservices.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://googleadservices.com/"
+  },
+  {
+   "url": "https://github.io",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://docs.github.com/en/pages"
+  },
+  {
+   "url": "https://vk.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://vk.ru/"
+  },
+  {
+   "url": "https://epicgames.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.epicgames.com/"
+  },
+  {
+   "url": "https://unity3d.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://unity3d.com/"
+  },
+  {
+   "url": "https://snapchat.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.snapchat.com/"
+  },
+  {
+   "url": "https://app-measurement.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://app-measurement.com/"
+  },
+  {
+   "url": "https://apache.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://apache.org/"
+  },
+  {
+   "url": "https://telekom.de",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.telekom.de/start"
+  },
+  {
+   "url": "https://mailinabox.email",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://mailinabox.email/"
+  },
+  {
+   "url": "https://cdn77.org",
+   "error": "Error"
+  },
+  {
+   "url": "https://nih.gov",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.nih.gov/"
+  },
+  {
+   "url": "https://amazonvideo.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.primevideo.com/"
+  },
+  {
+   "url": "https://amazon-adsystem.com",
+   "error": "TimeoutError"
+  },
+  {
+   "url": "https://amazon.dev",
+   "error": "Error"
+  },
+  {
+   "url": "https://msftncsi.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://dns.google",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://dns.google/"
+  },
+  {
+   "url": "https://outlook.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://outlook.live.com/mail/"
+  },
+  {
+   "url": "https://kaspersky.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.kaspersky.co.in/"
+  },
+  {
+   "url": "https://intuit.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.intuit.com/"
+  },
+  {
+   "url": "https://app-analytics-services.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://app-analytics-services.com/"
+  },
+  {
+   "url": "https://prodregistryv2.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://prodregistryv2.org/"
+  },
+  {
+   "url": "https://vkuserphoto.ru",
+   "error": "Error"
+  },
+  {
+   "url": "https://iiko.it",
+   "error": "Error"
+  },
+  {
+   "url": "https://registrar-servers.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://registrar-servers.com/"
+  },
+  {
+   "url": "https://gravatar.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://gravatar.com/"
+  },
+  {
+   "url": "https://yccdn.ru",
+   "error": "Error"
+  },
+  {
+   "url": "https://dropbox.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.dropbox.com/"
+  },
+  {
+   "url": "https://dnsowl.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://forms.gle",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://forms.gle/"
+  },
+  {
+   "url": "https://steamserver.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://godaddy.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.godaddy.com/"
+  },
+  {
+   "url": "https://spo-msedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://xiaomi.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.mi.com/"
+  },
+  {
+   "url": "https://reg.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.reg.ru/"
+  },
+  {
+   "url": "https://archive.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://archive.org/"
+  },
+  {
+   "url": "https://azurefd.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://msftconnecttest.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://ax-msedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://nytimes.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.nytimes.com/"
+  },
+  {
+   "url": "https://miit.gov.cn",
+   "error": "Error"
+  },
+  {
+   "url": "https://f5.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.f5.com/"
+  },
+  {
+   "url": "https://tumblr.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.tumblr.com/"
+  },
+  {
+   "url": "https://paypal.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.paypal.com/in/home"
+  },
+  {
+   "url": "https://shopify.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.shopify.com/"
+  },
+  {
+   "url": "https://nflxso.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://3gppnetwork.org",
+   "error": "Error"
+  },
+  {
+   "url": "https://aliyuncs.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://aliyuncs.com/"
+  },
+  {
+   "url": "https://ggpht.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://discord.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://discord.com/"
+  },
+  {
+   "url": "https://azurewebsites.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://one.one",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.one.com/en-gb/"
+  },
+  {
+   "url": "https://applovin.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://applovin.com/en"
+  },
+  {
+   "url": "https://bytefcdn-oversea.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://wac-msedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://flickr.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://flickr.com/"
+  },
+  {
+   "url": "https://webex.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.webex.com/"
+  },
+  {
+   "url": "https://dns-parking.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://adobe.io",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://developer.adobe.com/"
+  },
+  {
+   "url": "https://aws.dev",
+   "error": "Error"
+  },
+  {
+   "url": "https://jomodns.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://soundcloud.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://soundcloud.com/"
+  },
+  {
+   "url": "https://userapi.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://vk.ru/"
+  },
+  {
+   "url": "https://cdn-apple.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://medium.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://medium.com/"
+  },
+  {
+   "url": "https://static.microsoft",
+   "error": "Error"
+  },
+  {
+   "url": "https://adtrafficquality.google",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://support.google.com/google-ads/answer/11182074"
+  },
+  {
+   "url": "https://macromedia.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://akamaitech.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://tm-azurefd.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://w3.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.w3.org/"
+  },
+  {
+   "url": "https://example.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://example.com/"
+  },
+  {
+   "url": "https://taboola.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.taboola.com/"
+  },
+  {
+   "url": "https://theguardian.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.theguardian.com/international"
+  },
+  {
+   "url": "https://hichina.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://sfx.ms",
+   "error": "Error"
+  },
+  {
+   "url": "https://rubiconproject.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.magnite.com/"
+  },
+  {
+   "url": "https://cnn.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://edition.cnn.com/"
+  },
+  {
+   "url": "https://vungle.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://liftoff.ai/"
+  },
+  {
+   "url": "https://ttdns2.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://oracle.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.oracle.com/"
+  },
+  {
+   "url": "https://forbes.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://forbes.com/"
+  },
+  {
+   "url": "https://ipv4only.arpa",
+   "error": "TimeoutError"
+  },
+  {
+   "url": "https://fastly-edge.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://creativecommons.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://creativecommons.org/"
+  },
+  {
+   "url": "https://nominetdns.uk",
+   "error": "Error"
+  },
+  {
+   "url": "https://nic.direct",
+   "error": "Error"
+  },
+  {
+   "url": "https://ozon.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://ozon.ru/?__rr=1"
+  },
+  {
+   "url": "https://avast.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.avast.com/en-in/index#pc"
+  },
+  {
+   "url": "https://pubmatic.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://pubmatic.com/"
+  },
+  {
+   "url": "https://shifen.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://edgcdn.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://msedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://bbc.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.bbc.com/"
+  },
+  {
+   "url": "https://ebay.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.ebay.com/"
+  },
+  {
+   "url": "https://spov-msedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://weather.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://weather.com/en-IN/in/karnataka/bengaluru/locality/kengeri/today?Goto=Redirected"
+  },
+  {
+   "url": "https://cpanel.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cpanel.net/"
+  },
+  {
+   "url": "https://youtube-nocookie.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://sciencedirect.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.sciencedirect.com/"
+  },
+  {
+   "url": "https://twitch.tv",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.twitch.tv/"
+  },
+  {
+   "url": "https://pki.goog",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://pki.goog/"
+  },
+  {
+   "url": "https://t.co",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://t.co/"
+  },
+  {
+   "url": "https://miui.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://home.miui.com/"
+  },
+  {
+   "url": "https://researchgate.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.researchgate.net/"
+  },
+  {
+   "url": "https://bbc.co.uk",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.bbc.co.uk/"
+  },
+  {
+   "url": "https://oxylabs.io",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://oxylabs.io/"
+  },
+  {
+   "url": "https://azureedge.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://mit.edu",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://web.mit.edu/"
+  },
+  {
+   "url": "https://t-online.de",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.t-online.de/"
+  },
+  {
+   "url": "https://gmail.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://accounts.google.com/v3/signin/identifier?continue=https://mail.google.com/mail/u/0/&emr=1&followup=https://mail.google.com/mail/u/0/&osid=1&passive=1209600&service=mail&flowName=WebLiteSignIn&flowEntry=ServiceLogin&dsh=S-1557670598:1796739926061159"
+  },
+  {
+   "url": "https://doi.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.doi.org/"
+  },
+  {
+   "url": "https://android.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.android.com/"
+  },
+  {
+   "url": "https://sourceforge.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://sourceforge.net/"
+  },
+  {
+   "url": "https://akamaized.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://adsrvr.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://adsrvr.org/"
+  },
+  {
+   "url": "https://adnxs.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://nist.gov",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.nist.gov/"
+  },
+  {
+   "url": "https://shopifysvc.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://vecdnlb.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://wsdvs.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://ubuntu.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://ubuntu.com/"
+  },
+  {
+   "url": "https://canva.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.canva.com/"
+  },
+  {
+   "url": "https://cisco.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cisco.com/"
+  },
+  {
+   "url": "https://ksyuncdn.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://imdb.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.imdb.com/"
+  },
+  {
+   "url": "https://stripe.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://stripe.com/in"
+  },
+  {
+   "url": "https://who.int",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.who.int/"
+  },
+  {
+   "url": "https://scorecardresearch.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.scorecardresearch.com/Home.aspx"
+  },
+  {
+   "url": "https://libp2p.direct",
+   "error": "Error"
+  },
+  {
+   "url": "https://hubspot.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.hubspot.com/"
+  },
+  {
+   "url": "https://telegram.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://telegram.org/"
+  },
+  {
+   "url": "https://roku.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.roku.com/"
+  },
+  {
+   "url": "https://openai.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://openai.com/"
+  },
+  {
+   "url": "https://meraki.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cisco.com/site/us/en/about/corporate-strategy-office/acquisitions/meraki/index.html"
+  },
+  {
+   "url": "https://linktr.ee",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://linktr.ee/"
+  },
+  {
+   "url": "https://alibabadns.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://wixsite.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://cdngslb.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://playstation.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://booking.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.booking.com/?chal_t=1796739963459&force_referer="
+  },
+  {
+   "url": "https://casalemedia.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.indexexchange.com/"
+  },
+  {
+   "url": "https://omtrdc.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://forter.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.forter.com/"
+  },
+  {
+   "url": "https://comcast.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.xfinity.com/"
+  },
+  {
+   "url": "https://mts.ru",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://moskva.mts.ru/personal"
+  },
+  {
+   "url": "https://facebook.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://capcutapi.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://adsafeprotected.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://adsafeprotected.com/skeleton.gif"
+  },
+  {
+   "url": "https://pages.dev",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.cloudflare.com/products/pages/"
+  },
+  {
+   "url": "https://launchpad.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://launchpad.net/"
+  },
+  {
+   "url": "https://ttvnw.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://wikimedia.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://wikimedia.org/"
+  },
+  {
+   "url": "https://dropcatch.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.dropcatch.com/"
+  },
+  {
+   "url": "https://springer.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://link.springer.com/brands/springer"
+  },
+  {
+   "url": "https://doubleverify.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://doubleverify.com/"
+  },
+  {
+   "url": "https://telekom.net",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.telekom.com/en"
+  },
+  {
+   "url": "https://hp.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.hp.com/in-en/home.html"
+  },
+  {
+   "url": "https://salesforce.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.salesforce.com/"
+  },
+  {
+   "url": "https://telecid.ru",
+   "error": "Error"
+  },
+  {
+   "url": "https://ampproject.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://amp.dev/"
+  },
+  {
+   "url": "https://tiktokcdn-us.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://tinyurl.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://tinyurl.com/"
+  },
+  {
+   "url": "https://reuters.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.reuters.com/"
+  },
+  {
+   "url": "https://mzstatic.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.apple.com/"
+  },
+  {
+   "url": "https://mozilla.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.firefox.com/en-US/"
+  },
+  {
+   "url": "https://ibm.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.ibm.com/in-en"
+  },
+  {
+   "url": "https://myhuaweicloud.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://mangosip.ru",
+   "error": "Error"
+  },
+  {
+   "url": "https://heytapmobile.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://byteoversea.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://samsungcloud.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.samsungcloud.com/en/login"
+  },
+  {
+   "url": "https://inmobi.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.inmobi.com/"
+  },
+  {
+   "url": "https://lsrelayaccess.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.gov.uk",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.gov.uk/"
+  },
+  {
+   "url": "https://dnsmadeeasy.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://dnsmadeeasy.com/"
+  },
+  {
+   "url": "https://alibaba.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.alibaba.com/"
+  },
+  {
+   "url": "https://afternic.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.afternic.com/"
+  },
+  {
+   "url": "https://nature.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.nature.com/"
+  },
+  {
+   "url": "https://etsy.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.etsy.com/"
+  },
+  {
+   "url": "https://duckdns.org",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.duckdns.org/"
+  },
+  {
+   "url": "https://googleblog.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://blog.google/"
+  },
+  {
+   "url": "https://myshopify.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://myshopify.com/"
+  },
+  {
+   "url": "https://shalltry.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://shalltry.com/"
+  },
+  {
+   "url": "https://www.irctc.co.in",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.hdfcbank.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.hdfc.bank.in/"
+  },
+  {
+   "url": "https://jsdelivr.net",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.myntra.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.zomato.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.swiggy.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.sbi.co.in",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://sbi.co.in/redirect/"
+  },
+  {
+   "url": "https://www.icicibank.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.icici.bank.in/"
+  },
+  {
+   "url": "https://www.makemytrip.com",
+   "error": "Error"
+  },
+  {
+   "url": "https://www.paytm.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://paytm.com/"
+  },
+  {
+   "url": "https://www.flipkart.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.flipkart.com/"
+  },
+  {
+   "url": "https://www.phonepe.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.phonepe.com/"
+  },
+  {
+   "url": "https://www.ndtv.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.ndtv.com/"
+  },
+  {
+   "url": "https://www.amazon.in",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.amazon.in/"
+  },
+  {
+   "url": "https://timesofindia.indiatimes.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://timesofindia.indiatimes.com/defaultinterstitial.cms?b=/"
+  },
+  {
+   "url": "https://www.moneycontrol.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.moneycontrol.com/"
+  },
+  {
+   "url": "https://www.thehindu.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.thehindu.com/"
+  },
+  {
+   "url": "https://support.google.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://support.google.com/"
+  },
+  {
+   "url": "https://support.apple.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://support.apple.com/"
+  },
+  {
+   "url": "https://support.microsoft.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://support.microsoft.com/en-us/"
+  },
+  {
+   "url": "https://www.zendesk.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.zendesk.com/in/#georedirect"
+  },
+  {
+   "url": "https://www.reddit.com/r/india",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://www.reddit.com/r/india/?solution=852838d47fd5c151852838d47fd5c151&js_challenge=1&jsc_token=2824be10929bdc604753c70a67a1c331bc2aa75f4d11b6a46f418457c8bb365a&jsc_orig_r="
+  },
+  {
+   "url": "https://help.netflix.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://help.netflix.com/en"
+  },
+  {
+   "url": "https://medium.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://medium.com/"
+  },
+  {
+   "url": "https://news.ycombinator.com",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://news.ycombinator.com/"
+  },
+  {
+   "url": "https://en.wikipedia.org/wiki/Phishing",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://en.wikipedia.org/wiki/Phishing"
+  },
+  {
+   "url": "https://stackoverflow.com/questions",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://stackoverflow.com/questions?__cf_chl_tk=CqZ3H-PIwfXA5G1rdO8RgkCSCaS1QwmPntbdk8pmxX27Lqp4PPXfTcuJxDyfSj7hMhUmqNAr8V2t4jp_BR1ZtFINh5A5_oeQ4V67kd1IxAGrfFFZjUOpOnN68oRXQvP4JEI-zAzsaJxr8gtNykTPEJYwIRZUt0PhfxY"
+  },
+  {
+   "url": "https://github.com/trending",
+   "block": null,
+   "bar": null,
+   "links": [],
+   "final": "https://github.com/trending"
+  }
+ ]
+}
