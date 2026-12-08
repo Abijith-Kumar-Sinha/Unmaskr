@@ -40,6 +40,19 @@ Delivered as a browser extension that colours the toolbar badge, shows a **full-
 
 ---
 
+## Results (v0.4, from `scripts/eval/paper.ts` — full tables in [`data-eval/paper-results.md`](data-eval/paper-results.md))
+
+| | Unmaskr | Linear head | Chrome's lookalike rule* |
+|---|---|---|---|
+| Registered lookalikes caught (6,449, 79 brands) | **79.5 %** | 89.7 % | 63.9 % |
+| …on 71 brands never used during design | **77.3 %** | 89.3 % | 63.2 % |
+| False warnings, Tranco top 50,000 | **1** | 168 | 23 |
+| False warnings, 180,000 never-inspected sites | 0.089 % | 0.128 % | 0.019 % |
+| False **blocks**, same 180,000 sites | **1** | 72 | 1 |
+| Median time per verdict | 0.43 ms | 0.40 ms | 0.02 ms |
+
+\* reimplemented from Chromium source, configured in Chrome's favour. Real pages (top 300 + Indian sites): false link badges 27 → 1. Extra memory per tab: 0.70 MB.
+
 ## 3. Current Implementation
 
 The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript, shared unchanged between the extension and a dev web demo:
@@ -53,8 +66,8 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 | Optional ML mode | `features.ts`, `mlScore.ts` | Explainable logistic regression over 20 engine features (popup Rules ⇄ ML toggle, see [`ML.md`](ML.md)) |
 
 **Extension layers**
-- `background.ts` — service worker: per-tab badge, protection stats, learns history.
-- `content.ts` — block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
+- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), per-tab badge, protection stats, learns history.
+- `content.ts` — lightweight (~23 KB, no engine inside): block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
 - `popup.tsx` — dashboard: stats, current verdict, homoglyph + alignment view, recent threats, manual checker.
 - `storage.ts` — visit counts, trusted-site learning, stats, recent threats (`chrome.storage.local`).
 
@@ -113,7 +126,7 @@ unmaskr/
 
 - **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage.local`, `chrome.runtime`.
 - **Web platform APIs:** `String.prototype.normalize('NFKD')`, `URL`, `MutationObserver`, Shadow DOM (`attachShadow`).
-- **Reference data (bundled, offline):** a curated subset of the Unicode UTS #39 confusables table, and a hand-curated brand list.
+- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 79 protected brands with their official domains.
 
 **Build commands**
 ```bash
@@ -127,7 +140,7 @@ npm run dev              # web demo (dev sandbox)
 
 ## 7. Known Bugs / Limitations
 
-- **Finite brand list** — the protected brand list (45, India-focused: banks, UPI apps, government portals) is curated, not exhaustive. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
+- **Finite brand list** — 79 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
 - **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %) and lists the accepted residual risks.
 - **Block page is dismissible** — "Continue anyway" lets a determined user proceed (by design).
