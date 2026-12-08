@@ -59,8 +59,11 @@
   </div>
 
   <h2>③ Inline flagging — a phishing inbox</h2>
-  <p class="sub" style="margin-bottom:12px">Unmaskr scans every link and tags it: <span style="color:var(--red)">⚠ fake</span> (dangerous) or
-  <span style="color:var(--amber)">⚠ risky</span> (suspicious). Real links are left untouched.</p>
+  <p class="sub" style="margin-bottom:12px">Unmaskr scans every link before you click. Clear fakes get a
+  <span style="color:var(--red)">⚠ fake</span> badge. Borderline (suspicious) links are not badged on ordinary pages,
+  so real sites aren't buried in warnings; they get the <span style="color:var(--amber)">amber warning bar</span> the
+  moment you open them (try the “warns” buttons), and in webmail (Gmail, Outlook) they are badged
+  <span style="color:var(--amber)">⚠ risky</span> too. Real links are left untouched.</p>
 
   <div class="msg">
     <div class="from">HDFC Bank Alerts &lt;noreply@hdfc-alerts.com&gt;</div>
@@ -74,7 +77,7 @@
     <div class="subj">Unusual sign-in detected</div>
     <div>Secure your account here:
       <a href="https://secure-paypal.tk/login">secure-paypal.tk/login</a>,
-      or confirm at <a href="https://paypa1.com/verify">paypa1.com</a> <span class="tag">(typo — “risky”)</span></div>
+      or confirm at <a href="https://paypa1.com/verify">paypa1.com</a> <span class="tag">(typo — suspicious: <a href="#" onclick="show('paypa1.com');return false">see the warning</a>)</span></div>
   </div>
 
   <div class="msg">
@@ -89,9 +92,9 @@
     <div class="from">Shopping deals</div>
     <div class="subj">Mixed bag — some real, some not</div>
     <div>
-      <a href="https://amaz0n.in/deal">amaz0n.in</a> <span class="tag">(zero-for-o — “risky”)</span> ·
-      <a href="https://rnicrosoft.com/login">rnicrosoft.com</a> <span class="tag">(“rn”→“m” — “risky”)</span> ·
-      <a href="https://icicibank-verify.com">icicibank-verify.com</a></div>
+      <a href="https://amaz0n.in/deal">amaz0n.in</a> <span class="tag">(zero-for-o — suspicious: <a href="#" onclick="show('amaz0n.in');return false">see the warning</a>)</span> ·
+      <a href="https://rnicrosoft.com/login">rnicrosoft.com</a> <span class="tag">(“rn”→“m” — suspicious: <a href="#" onclick="show('rnicrosoft.com');return false">see the warning</a>)</span> ·
+      <a href="https://icicibank-verify.com">icicibank-verify.com</a> <span class="tag">(brand + “verify” — suspicious: <a href="#" onclick="show('icicibank-verify.com');return false">see the warning</a>)</span></div>
   </div>
 
   <div class="msg">
