@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unmaskr — Block Screen Demo</title>
+<style>
+  :root { --bg: #000; --panel: #0b0d14; --line: #1d2233; --text: #e8ebf5; --muted: #8a92ab; --blue: #4c8dff; --red: #ff4d6d; --amber: #f0b429; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h1 span { color: var(--blue); }
+  p.lead { color: var(--muted); margin: 0 0 28px; max-width: 70ch; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 32px 0 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  a.card { display: block; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+  a.card:hover { border-color: var(--blue); transform: translateY(-1px); }
+  .host { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 14px; word-break: break-all; }
+  .trick { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; margin-bottom: 8px; }
+  .block .tag { background: rgba(255,77,109,.15); color: var(--red); }
+  .warn .tag { background: rgba(240,180,41,.15); color: var(--amber); }
+  .safe .tag { background: rgba(76,141,255,.15); color: var(--blue); }
+  .note { margin-top: 36px; padding: 14px 16px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 13px; }
+  code { font-family: ui-monospace, Consolas, monospace; color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Unmask<span>r</span> — block screen demo</h1>
+  <p class="lead">Each card opens a new tab that Unmaskr treats as if you had landed on that fake address. Red cards
+    pop up the full-screen block; amber cards show the warning bar; blue cards are real sites that stay quiet.
+    Works with the <b>dev build</b> of the extension (the demo hook is stripped from the store build).</p>
+
+  <h2>Full-screen block</h2>
+  <div class="grid" id="block"></div>
+
+  <h2>Warning bar</h2>
+  <div class="grid" id="warn"></div>
+
+  <h2>Stays quiet (real sites)</h2>
+  <div class="grid" id="safe"></div>
+
+  <div class="note">How it works: each link opens <code>demo.html#unmaskr-test=&lt;address&gt;</code>. The demo hook makes
+    Unmaskr judge that address instead of <code>127.0.0.1</code>, so the reaction is exactly what a visit to the real
+    fake site would trigger, without ever touching a live phishing domain. Serve this folder with
+    <code>python -m http.server 8137 --bind 127.0.0.1</code> and open <code>http://127.0.0.1:8137/block-demo.html</code>.</div>
+</main>
+<script>
+  // [address shown, trick explained]
+  const DEMOS = {
+    block: [
+      ['pаypal.com', 'Cyrillic "а" instead of Latin "a" — looks identical'],
+      ['аmazon.in', 'Cyrillic "а" at the start of Amazon'],
+      ['paypal.cоm', 'Homoglyph hidden in the TLD (Cyrillic "о")'],
+      ['hdfcbank.com@secure-check.xyz', 'Real bank address before an @ — the browser actually goes to secure-check.xyz'],
+      ['paypal.com.account-check.xyz', 'Real PayPal domain used as bait in front of the attacker’s host'],
+      ['roblox.com.robux-free.xyz', 'Real Roblox domain as a decoy sub-domain'],
+      ['hdfcbank-kyc.xyz', 'Bank name + "kyc" lure on a throwaway TLD'],
+      ['sbi-rewards.online', 'SBI + "rewards" on an abused TLD'],
+      ['icicibank.sbs', 'Exact bank name on a cheap, abused TLD'],
+      ['incometax-refund.online', 'Fake tax-refund page'],
+      ['uidai-aadhaar-update.online', 'Fake Aadhaar update'],
+      ['microsoft-365-login.xyz', 'Fake Microsoft 365 sign-in'],
+    ],
+    warn: [
+      ['paypa1.com', 'Digit 1 instead of letter l'],
+      ['hdfcbank-netbanking.com', 'Bank name joined to another word on .com'],
+      ['netflix-billing.click', 'Netflix + billing on an abused TLD'],
+    ],
+    safe: [
+      ['paypal.com', 'The real PayPal'],
+      ['københavn.dk', 'Legitimate non-English domain (Copenhagen)'],
+    ],
+  }
+  let n = 0
+  for (const [kind, items] of Object.entries(DEMOS)) {
+    const grid = document.getElementById(kind)
+    for (const [host, trick] of items) {
+      const a = document.createElement('a')
+      a.className = 'card ' + kind
+      a.target = '_blank'
+      a.rel = 'noopener'
+      a.href = 'demo.html?t=' + (++n) + '#unmaskr-test=' + encodeURIComponent(host)
+      const tag = document.createElement('div'); tag.className = 'tag'
+      tag.textContent = kind === 'block' ? 'BLOCKED' : kind === 'warn' ? 'WARNING' : 'SAFE'
+      const h = document.createElement('div'); h.className = 'host'; h.textContent = host
+      const t = document.createElement('div'); t.className = 'trick'; t.textContent = trick
+      a.append(tag, h, t)
+      grid.append(a)
+    }
+  }
+</script>
+</body>
+</html>
