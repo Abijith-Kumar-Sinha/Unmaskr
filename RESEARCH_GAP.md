@@ -116,7 +116,8 @@ Unmaskr's contribution is to show that a **fused classical-algorithms pipeline**
 skeleton-normalized **weighted Damerau–Levenshtein** (Dynamic Programming, DAA Unit IV)
 combined with **Horspool** substring matching (string matching, DAA Unit III) and
 **UTS #39 transform-and-conquer normalization** — reaches competitive detection
-(99.1 % recall on a six-family lookalike set; 0 false positives at the block threshold
-over 50,000 real domains; ~0.15 ms/verdict; see `EVALUATION.md`) while remaining
+(v0.4: 79.5 % of 6,449 real registered lookalikes of 79 brands vs 63.9 % for Chrome's
+own lookalike heuristic; 1 false block in 180,000 never-inspected sites; ~0.4 ms/verdict;
+see `EVALUATION.md §0`) while remaining
 **explainable, training-free, and private** — placing it precisely in the
 under-served intersection of the three gaps above.

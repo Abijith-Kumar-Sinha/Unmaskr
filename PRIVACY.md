@@ -1,6 +1,6 @@
 # Unmaskr — Privacy Policy
 
-_Last updated: 2026-06-15_
+_Last updated: 2026-12-09_
 
 **Short version: Unmaskr does everything on your device and uploads nothing.
 There are no servers, no accounts, no tracking, and no third parties. Your browsing
@@ -19,8 +19,18 @@ looks at, what it stores, and what it does **not** do.
   current page and of links on the page, compares it against a built-in list of
   protected brands using string algorithms, and shows a verdict (safe / suspicious /
   dangerous). This analysis happens **entirely in your browser, in real time.**
-- It does **not** read your page content, form inputs, passwords, cookies, or files.
-  It only analyses the domain **string**.
+- **A few page signals, to catch fake login pages.** On the page you are viewing it
+  checks: the page **title** (does a page that names a bank actually belong to that
+  bank?), **whether** a password / OTP / card field is present — *never what you type
+  in it* —, the **text of links** (does a link that says `hdfcbank.com` really go
+  there?), and the addresses of embedded frames and pop-up "sign-in windows". These
+  checks run locally and nothing they see is stored or sent.
+- It does **not** read what you type, your passwords, cookies, files or browsing
+  history.
+- The detection engine ships with **offline reference lists** inside the extension:
+  the Unicode confusable-character table, the Public Suffix List, the 100,000 most
+  popular sites (so well-known sites are not flagged), and the protected brands. They
+  are never fetched or updated over the network.
 
 ## What is stored, and where
 
@@ -29,6 +39,8 @@ looks at, what it stores, and what it does **not** do.
   look-alikes of the sites *you* use.
 - **Local stats** (sites scanned, threats blocked, recent threats) and your settings
   (on/off, scoring mode) — also stored locally.
+- **Sites you report as safe** ("Report it as safe" in the popup), so Unmaskr stops
+  flagging them — stored locally, removable with Undo.
 - This data **never leaves your device.** It is not synced, transmitted, or backed up
   by Unmaskr.
 

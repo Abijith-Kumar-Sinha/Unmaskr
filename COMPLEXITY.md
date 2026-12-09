@@ -27,7 +27,10 @@ DAA-course technique each one illustrates. Notation:
 > **T(analyze) = O(B · n · m̂)**  — linear in the domain length, with B and m̂ bounded constants ⇒ effectively **O(n)** per domain.
 
 Measured: **1,020–3,468 DP cell evaluations** per verdict (≈ B·n·m̄), completing in
-**~0.16 ms mean / 0.37 ms p99** over 50,000 domains (see `EVALUATION.md §7`).
+**~0.16 ms mean / 0.37 ms p99** over 50,000 domains with 30 brands (v0.2). With 79
+brands (v0.4) a verdict takes **0.46 ms mean / 0.43 ms median / 0.98 ms p99** — still
+linear in B, as predicted (see `EVALUATION.md §0`). The popularity gate adds one binary
+search over 100,000 sorted domains: **O(log N)** ≈ 17 string comparisons.
 
 ---
 

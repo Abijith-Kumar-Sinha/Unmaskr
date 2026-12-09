@@ -4,8 +4,24 @@ An optional, **explainable, lightweight** machine-learning layer that sits on to
 of the classic string engine. The engine is unchanged: it becomes a **feature
 extractor**, and a learned linear model replaces the hand-tuned scoring weights.
 
-> This lives on the `phase-c-ml` branch. `main` remains the pure rule-based DAA
-> submission. The hybrid is additive — the rule engine still runs untouched.
+> Merged into `main`; selectable in the popup (Rules ⇄ ML). The hybrid is additive —
+> the rule engine still runs untouched.
+
+## v0.4 update (supersedes the numbers below)
+
+- **Training data:** the 8 originally harvested brands' registered lookalikes (from the
+  new dnstwist harvest) + synthetic positives + Tranco negatives. The other 71 brands are
+  kept **out of training**, so the model is tested on brands it has never seen.
+- **Platt scaling:** class-weighted training inflated probabilities; a Platt layer now
+  calibrates them (thresholds mapped through the same monotonic function, so no decision
+  changes). Held-out Brier 0.0183 → 0.0106, ECE 0.0407 → 0.0061.
+- **User-info guard:** the model reads only the host, so `https://bank.com@evil.xyz` is
+  caught by the same structural rule the rule engine uses.
+- **Results** (`data-eval/paper-results.md`): 89.7 % of registered lookalikes (89.3 % on
+  unseen brands) vs 79.5 % for the rules, at 0.128 % false warnings on 180,000 held-out
+  sites (rules 0.089 %). Strongest where the rules are weakest: brand glued to a word
+  78.9 % (rules 41.6 %); weakest on dot-split names (23.7 %), which only the rule engine's
+  structural check catches.
 
 ---
 

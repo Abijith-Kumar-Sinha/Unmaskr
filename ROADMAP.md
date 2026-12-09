@@ -7,7 +7,18 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-Current state (2026-06-14): rule engine 99.7 % recall / 92.5 % precision / 0 block-FPs;
+**Current state (2026-12-09, v0.4):** 79 brands; rules catch 79.5 % of 6,449 real
+registered lookalikes (77.3 % on 71 unseen brands) vs 63.9 % for Chrome's lookalike rule;
+0.089 % false warnings / 1 false block on 180,000 never-inspected sites; popularity gate
+(exact top-100k list); engine runs once in the service worker (0.70 MB per tab); IEEE
+paper written. Done since the entries below: Chrome-rule baseline, ablation, held-out
+negatives, real-page crawl, memory test, Platt-calibrated ML head, two security reviews.
+
+**Next:** Chrome Web Store (needs a developer account); glued brand+word lookalikes
+(41.6 %); digit swap + lure combined (`g00gle-login.xyz` is missed); Indic-script spoofing;
+learned substitution costs; a user study of the explanations.
+
+*Earlier state (2026-06-14):* rule engine 99.7 % recall / 92.5 % precision / 0 block-FPs;
 Tier-1 ML hybrid trained + cross-validated (ROC-AUC 0.9998, F1 97.2 %); on/off switch +
 live Rules/ML popup toggle. All merged to `main` and pushed.
 

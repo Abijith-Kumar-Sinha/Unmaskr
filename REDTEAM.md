@@ -203,6 +203,27 @@ new false alarms. Verdict latency stays under 2 ms at p99.
 
 ---
 
+## 6a. v0.4 follow-up (2026-11-28 → 12-08)
+
+v0.4 added trust rules to cut false alarms (verified registries, owned domains, a
+popularity gate), moved the engine into the service worker and widened the list to 79
+brands. Two automated security reviews of those commits found five real issues; all are
+fixed and each has a regression assert in `scripts/test.ts` or an end-to-end check.
+
+| ID | Finding | Fix |
+|----|---------|-----|
+| RT-22 | "A brand's own site never flags links to that brand" would hide phishing posted on that brand's own user-content pages (a fake-Facebook link in a Facebook post, a fake-Google link in Gmail). | Rule removed. Later replaced by a narrow version: amber links only, only on banks / payments / finance / insurance / government sites, never for homoglyphs or the @ trick. |
+| RT-23 | The dot-brand TLD rule (`blog.google`) also applied to *learned* sites: a learned site named like an open TLD (`shop`) would whitelist every `.shop` domain. | Explicit list of closed brand TLDs, curated brands only. |
+| RT-24 | HSBC and Airtel "owned their name" on every non-abused TLD, so `hsbc.<obscure ccTLD>` read as official. | Removed; real country domains listed explicitly. |
+| RT-25 | The popularity gate was a Bloom filter shipped in the extension; its ~0.1 % false positives can be searched offline for a lookalike that reads as "popular" (~1,000 tries) and skips the name checks. | Exact sorted list + binary search. |
+| RT-26 | The engine RPC returned nothing for inputs over 2,048 characters, so padding a link or an OAuth URL switched the check off (fail-open). | Inputs over 64 KB fail **closed** (suspicious); links with user-info send only scheme + user-info + host. |
+
+Fuzzer on the 79-brand corpus (2,804 attacks): **3.5 %** bypass; benign controls 0 / 212.
+Known gap found while building the demo: a digit swap combined with a lure word
+(`g00gle-login.xyz`) is rated safe.
+
+---
+
 ## 7. Reproduce
 
 ```bash
