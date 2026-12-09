@@ -66,7 +66,7 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 | Optional ML mode | `features.ts`, `mlScore.ts` | Explainable logistic regression over 20 engine features (popup Rules ⇄ ML toggle, see [`ML.md`](ML.md)) |
 
 **Extension layers**
-- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), per-tab badge, protection stats, learns history.
+- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), per-tab badge, protection stats, learns history. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
 - `content.ts` — lightweight (~23 KB, no engine inside): block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
 - `popup.tsx` — dashboard: stats, current verdict, homoglyph + alignment view, recent threats, manual checker.
 - `storage.ts` — visit counts, trusted-site learning, stats, recent threats (`chrome.storage.local`).

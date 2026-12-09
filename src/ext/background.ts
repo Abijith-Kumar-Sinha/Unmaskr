@@ -1,6 +1,7 @@
 /// <reference types="chrome" />
 import { analyze, officialBrandOf, oauthRedirectTarget, parseHost, type Level } from '../algorithms/scoring'
 import { predictML } from '../algorithms/mlScore'
+import { setPopularList } from '../algorithms/popular'
 import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, ENABLED_KEY } from './storage'
 
 const BADGE: Record<Level, { text: string; color: string }> = {
@@ -13,6 +14,14 @@ const BADGE: Record<Level, { text: string; color: string }> = {
 // re-scan (e.g. the demo hook blocks on example.com, whose own domain is safe)
 // must not paint over the red block badge. Cleared when the tab loads afresh.
 const blockedTabs = new Set<number>()
+
+// The popular-sites list ships as a file, not inside this script (a 1.3 MB literal
+// made the browser slow to start the worker). Every verdict waits for it; if it
+// cannot be read the popularity gate is simply off, which only adds warnings.
+const popularReady = fetch(chrome.runtime.getURL('popular.txt'))
+  .then((r) => r.text())
+  .then(setPopularList)
+  .catch(() => {})
 
 function hostFromUrl(url: string): string | null {
   try {
@@ -39,6 +48,7 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean) 
     return
   }
 
+  await popularReady
   const trusted = await getTrustedBrands()
   // Pass the allowlist too, so the badge agrees with the page (RT-10: a
   // reported-safe site used to keep a red ✕ badge while the page showed nothing).
@@ -132,7 +142,30 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // batch of questions; only the extension's own scripts can reach this listener,
 // but every item is still validated and capped.
 let engineCtx: { trusted: Awaited<ReturnType<typeof getTrustedBrands>>; allow: Set<string> } | null = null
-chrome.storage.onChanged.addListener((_c, area) => { if (area === 'local') engineCtx = null })
+// Shared verdict cache: every tab links to the same popular hosts, so each is analysed
+// once, not once per tab and per rescan. It is cleared only when something that can
+// change a verdict changes: the reported-safe list or the set of learned sites. (Visit
+// counts and stats are written on every page load and must not wipe it.)
+const verdicts = new Map<string, unknown>()
+const MAX_CACHED = 5000
+let trustedKey = ''
+let ctxStale = true
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return
+  if (changes['pg_allow']) { engineCtx = null; verdicts.clear() }
+  else if (changes['pg_visits']) ctxStale = true // learned sites may have changed
+})
+async function context() {
+  await popularReady
+  if (!engineCtx || ctxStale) {
+    ctxStale = false
+    const trusted = await getTrustedBrands()
+    const key = trusted.map((b) => b.domain).sort().join(',')
+    if (key !== trustedKey) { trustedKey = key; verdicts.clear() }
+    engineCtx = { trusted, allow: engineCtx?.allow ?? new Set(await getAllow()) }
+  }
+  return engineCtx
+}
 
 // An input too long to analyse fails CLOSED (suspicious), never open: otherwise
 // padding a link or an OAuth URL past the cap would switch the check off.
@@ -149,15 +182,21 @@ function tooLongVerdict(input: string) {
 async function answer(op: unknown, input: unknown): Promise<unknown> {
   if (typeof input !== 'string') return null
   if (input.length > MAX_INPUT) return op === 'analyze' ? tooLongVerdict(input) : op === 'oauth' ? TOO_LONG : null
-  engineCtx ??= { trusted: await getTrustedBrands(), allow: new Set(await getAllow()) }
+  const ctx = await context()
+  const key = op + '|' + input
+  if (verdicts.has(key)) return verdicts.get(key)
+  let res: unknown
   switch (op) {
-    case 'analyze': return analyze(input, engineCtx.trusted, engineCtx.allow)
-    case 'official': return officialBrandOf(input)?.name ?? null
-    case 'oauth': return oauthRedirectTarget(input)
-    case 'allowed': return engineCtx.allow.has(parseHost(input).registrable)
-    case 'ml': return predictML(input)
+    case 'analyze': res = analyze(input, ctx.trusted, ctx.allow); break
+    case 'official': res = officialBrandOf(input)?.name ?? null; break
+    case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
+    case 'allowed': return ctx.allow.has(parseHost(input).registrable)
+    case 'ml': res = predictML(input); break
     default: return null
   }
+  if (verdicts.size >= MAX_CACHED) verdicts.delete(verdicts.keys().next().value as string) // drop oldest
+  verdicts.set(key, res)
+  return res
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
