@@ -59,10 +59,11 @@ below, a repeat (211 pages loaded of 327 tried) showed **no warning at all**. Th
 these pages, so expect a few false flags elsewhere. A known fake was blocked at the start and end
 of the crawl, which proves the extension was running.
 
-**Change made after this test** (4ffb0f1): a company's exact name on four business services
-(`onelink.me`, `slack.com`, `qualtrics.com`, `gcs-web.com`) is trusted unless bait words are
-present, and two more GitHub domains were added. On the dev half nothing changed except false
-warnings on host names (158 to 156). The table above is for e5bf751 and was not re-run.
+**Change made after this test** (9c0c10f): 21 exact company addresses on shared business services
+(such as `icicibank.onelink.me`) are listed as genuine, and two more GitHub domains were added.
+The full crawl ran on a slightly broader version of this rule; the final list was re-checked on a
+44-page crawl, also without a warning. On the dev half nothing changed except false warnings on
+host names (158 to 157). The table above is for e5bf751 and was not re-run.
 
 **Not repeated for v0.5:** the ablation, the stress set, the leave-one-brand-out test and the
 confidence intervals below.

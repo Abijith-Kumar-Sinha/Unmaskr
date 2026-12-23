@@ -243,7 +243,7 @@ regression assert in `scripts/test.ts`.
 | RT-35 | Short regulated names (`pn8india-login.com`, `gpayindia.xyz`) slipped through. | Stricter handling with bait or a cheap ending. |
 | RT-38 | Exempting ordinary words ("chaser") also hid `chaserewards.com`. | An exemption never applies when bait follows the name. |
 | RT-39 | Only the first occurrence was checked, and in `playstation-paypal.com` the weaker brand won. | Every occurrence is checked; the strictest brand is used. |
-| RT-40 | Trusting company names on business services would also have passed `paypal-gifts.onelink.me`. | Only the exact brand name, with no bait. Accepted risk: a fake that takes the bare name (`paypal.onelink.me`) is not flagged as a link, but the page it forwards to is still checked. |
+| RT-40 | Trusting any company name on business services such as `onelink.me` also trusted `paypal.onelink.me`, and switched off the password-page block and the sign-in redirect check there. | An exact list of 21 addresses already in use, whose names nobody else can register. |
 
 **Fuzzer** on the 165-brand set (5,919 attacks): **8.6 %** bypass; benign controls 0 / 394. This
 is not comparable with v0.4's 3.5 %, which ran on 79 brands. The structural attacks stay at 0 %:
