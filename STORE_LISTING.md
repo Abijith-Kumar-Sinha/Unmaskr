@@ -53,8 +53,8 @@ Real-time warning when a site mimics a trusted brand — including invisible Uni
 > also spots fake login pages that name a bank they don't belong to, fake pop-up
 > "sign-in windows", and links whose text shows one address but go to another. A popup
 > dashboard shows the current verdict, a manual "check any domain" box, and your local
-> protection stats. 79 brands are protected out of the box (Indian banks, UPI apps and
-> government portals plus global tech, social, shopping and crypto brands), and it also
+> protection stats. 165 brands are protected out of the box (Indian banks, UPI apps and
+> government portals plus global tech, social, shopping, banking and crypto brands), and it also
 > learns the sites you use most.
 >
 > **Private by design.** Everything runs on your device. Unmaskr makes **no

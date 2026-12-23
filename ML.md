@@ -7,6 +7,17 @@ extractor**, and a learned linear model replaces the hand-tuned scoring weights.
 > Merged into `main`; selectable in the popup (Rules ⇄ ML). The hybrid is additive —
 > the rule engine still runs untouched.
 
+## v0.5 update
+
+- **Weights unchanged.** Retraining on v0.5's dev half was tried and rejected: at a 0.1 %
+  false-alarm target it caught 38.7 % of real lookalikes, against 92.9 % for the bundled weights
+  at their own threshold.
+- **Trust rules shared with the rule engine**, and hosts on wildcard hosting are judged with both
+  site boundaries (RT-37 in `REDTEAM.md`).
+- **Results on the held-out half** (`EVALUATION.md` §0): 93.4 % of registered lookalikes (rules
+  80.4 %) but 72.4 % of brand-named live phishing (rules 93.6 %), 0.237 % false warnings (rules
+  0.103 %) and 142 false blocks (rules 6). The rules stay the default.
+
 ## v0.4 update (supersedes the numbers below)
 
 - **Training data:** the 8 originally harvested brands' registered lookalikes (from the

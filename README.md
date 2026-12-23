@@ -40,18 +40,26 @@ Delivered as a browser extension that colours the toolbar badge, shows a **full-
 
 ---
 
-## Results (v0.4, from `scripts/eval/paper.ts` — full tables in [`data-eval/paper-results.md`](data-eval/paper-results.md))
+## Results (v0.5, from `scripts/eval/bench.ts` — method and caveats in [`EVALUATION.md`](EVALUATION.md) §0)
 
-| | Unmaskr | Linear head | Chrome's lookalike rule* |
-|---|---|---|---|
-| Registered lookalikes caught (6,449, 79 brands) | **79.5 %** | 89.7 % | 63.9 % |
-| …on 71 brands never used during design | **77.3 %** | 89.3 % | 63.2 % |
-| False warnings, Tranco top 50,000 | **1** | 168 | 23 |
-| False warnings, 180,000 never-inspected sites | 0.089 % | 0.128 % | 0.019 % |
-| False **blocks**, same 180,000 sites | **1** | 72 | 1 |
-| Median time per verdict | 0.43 ms | 0.40 ms | 0.02 ms |
+| Held-out test half | v0.5 rules | v0.4 rules | v0.5 ML mode | Chrome's rule* |
+|---|---|---|---|---|
+| Live phishing that names a protected brand (4,518 hosts) | **93.6 %** | 72.1 % | 72.4 % | 17.1 % |
+| Registered lookalikes (2,291) | 80.4 % | **84.1 %** | 93.4 % | 66.3 % |
+| All live phishing, any kind (62,939 hosts) | 9.4 % | 5.8 % | 7.2 % | 1.7 % |
+| False warnings, 180,000 ordinary sites | 0.103 % | **0.098 %** | 0.237 % | 0.023 % |
+| False warnings, 103,933 newly popular sites | 0.112 % | **0.087 %** | 0.199 % | 0.033 % |
+| False warnings, full host names people look up | **0.243 %** | 0.546 % | 0.298 % | 0.334 % |
+| False blocks, 180,000 ordinary sites | 6 | 2 | 142 | — |
 
-\* reimplemented from Chromium source, configured in Chrome's favour. Real pages (top 300 + Indian sites): false link badges 27 → 1. Extra memory per tab: 0.70 MB.
+\* reimplemented from Chromium source, configured in Chrome's favour.
+
+**How to read it.** v0.5 protects 165 brands instead of 79, and that is where the gain on live
+phishing comes from: on the 79 older brands it catches 94.7 % (v0.4: 94.3 %), on the 86 new ones
+90.1 % (v0.4: 0.1 %). The price is slightly more false warnings on ordinary sites and slightly
+fewer registered lookalikes. "All live phishing" is low by design: most phishing hosts imitate no
+brand in their address, and Unmaskr judges the address.
+Real pages: no false warning on 211 pages (Tranco top 300 + Indian sites).
 
 ## 3. Current Implementation
 
@@ -89,6 +97,7 @@ unmaskr/
 │   │   └── scoring.ts         # analyze(): the risk engine
 │   ├── data/
 │   │   ├── brands.ts          # protected brands (+ altDomains/ownsName), TLDs, lure words
+│   │   ├── established.ts     # known companion sites of the brands (generated)
 │   │   ├── confusablesMap.ts  # full UTS #39 confusables table (generated)
 │   │   ├── modelWeights.ts    # trained ML weights
 │   │   ├── ngram.ts           # n-gram table
@@ -103,7 +112,8 @@ unmaskr/
 │   ├── Evaluation.tsx         # dev web demo (results + complexity charts)
 │   ├── main.tsx, index.css
 ├── scripts/                   # test harnesses (test.ts) + data generators (gen-psl.mjs, gen-confusables.mjs)
-│   └── eval/                  # real-data evaluation: prep, lookalike generator, evaluate, diagnose
+│   ├── e2e.py                 # browser test: loads the extension in Chromium, checks real verdicts
+│   └── eval/                  # real-data evaluation: bench.ts (dev/test benchmark), pagecrawl.py, paper.ts
 ├── icons/                     # extension icons (16/48/128)
 ├── build-ext.mjs             # esbuild bundler -> extension-dist/
 ├── demo.html                 # demo "inbox" page for link-scanning
@@ -126,7 +136,7 @@ unmaskr/
 
 - **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage.local`, `chrome.runtime`.
 - **Web platform APIs:** `String.prototype.normalize('NFKD')`, `URL`, `MutationObserver`, Shadow DOM (`attachShadow`).
-- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 79 protected brands with their official domains.
+- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 165 protected brands with their official domains.
 
 **Build commands**
 ```bash
@@ -134,15 +144,16 @@ npm install
 npm run build:ext        # dev build -> extension-dist/ (keeps the #unmaskr-test demo hook)
 npm run build:ext:store  # publishable build -> extension-dist/ (demo hook stripped)
 npm run dev              # web demo (dev sandbox)
+python scripts/e2e.py    # browser test on the dev build (needs playwright)
 ```
 
 ---
 
 ## 7. Known Bugs / Limitations
 
-- **Finite brand list** — 79 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
+- **Finite brand list** — 165 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
-- **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), and two reviews of v0.4 found 5 more (all fixed; bypass 3.5 % on the 79-brand fuzz set); it also lists the accepted residual risks.
+- **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, and reviews and our own checks of v0.5 another 14 (all fixed; fuzzer bypass 8.6 % on the 165-brand set, mostly one-letter typos of short or word-like names); it also lists the accepted residual risks.
 - **Block page is dismissible** — "Continue anyway" lets a determined user proceed (by design).
 - **Stats may slightly over-count** on pages that fire multiple navigation events.
 - **Local-file scanning** requires enabling "Allow access to file URLs" for the extension.

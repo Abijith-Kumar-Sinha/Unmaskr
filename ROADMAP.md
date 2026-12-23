@@ -7,16 +7,16 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-09, v0.4):** 79 brands; rules catch 79.5 % of 6,449 real
-registered lookalikes (77.3 % on 71 unseen brands) vs 63.9 % for Chrome's lookalike rule;
-0.089 % false warnings / 1 false block on 180,000 never-inspected sites; popularity gate
-(exact top-100k list); engine runs once in the service worker (0.70 MB per tab); IEEE
-paper written. Done since the entries below: Chrome-rule baseline, ablation, held-out
-negatives, real-page crawl, memory test, Platt-calibrated ML head, two security reviews.
+**Current state (2026-12-23, v0.5, branch `v0.5`):** 165 brands. On held-out data the rules
+catch 93.6 % of live phishing that names a protected brand (v0.4: 72.1 %; the gain is the longer
+brand list) and 80.4 % of registered lookalikes (v0.4: 84.1 %), with 0.103 % false warnings on
+180,000 ordinary sites (v0.4: 0.098 %). Free-hosting customers are judged separately, digit swap +
+lure is caught (`g00gle-login.xyz`), and a browser test (`scripts/e2e.py`) covers the real
+extension. The IEEE paper describes v0.4.
 
-**Next:** Chrome Web Store (needs a developer account); glued brand+word lookalikes
-(41.6 %); digit swap + lure combined (`g00gle-login.xyz` is missed); Indic-script spoofing;
-learned substitution costs; a user study of the explanations.
+**Next:** Chrome Web Store (needs a developer account and 1280×800 screenshots); false warnings
+on newly popular sites (0.112 % against v0.4's 0.087 %); one-letter typos of short names (`hsbc`);
+Indic-script spoofing; learned substitution costs; a user study of the explanations.
 
 *Earlier state (2026-06-14):* rule engine 99.7 % recall / 92.5 % precision / 0 block-FPs;
 Tier-1 ML hybrid trained + cross-validated (ROC-AUC 0.9998, F1 97.2 %); on/off switch +
@@ -49,7 +49,7 @@ risk. Nothing here needs new code — just packaging.
 | **Retrain LR on real positives** | Done — retrained on real + synthetic; held-out real-data recall **86 % → 98.3 %** at 0.1 % FPR, matching the rules (`scripts/ml/train-real.ts`). | ✅ done | 🟢 | Medium |
 | New ML features | **n-gram improbability — done**, but honest ablation showed *no* lookalike-recall lift (lookalikes mimic real words); kept as a complementary/DGA signal. Brand-popularity weighting still open. | 🟡 partial | 🟡 | Medium |
 | By-brand split | Done — leave-one-brand-out CV: **96.8 % macro recall on unseen brands** at 0.1 % FPR (`scripts/ml/bybrand.ts`). Proves transferable, not memorized. | ✅ done | 🟡 | Easy |
-| Bigger, weighted brand list | Grow beyond the ~30 India-focused brands; add popularity weights | ⬜ todo | 🟡 | Easy–Med |
+| Bigger, weighted brand list | 30 → 79 (v0.4) → 165 brands (v0.5). Popularity weights still open. | 🟡 partial | 🟡 | Easy–Med |
 
 **Why:** the synthetic-positives gap is now *closed for the rule engine* (validated on
 real data) and *quantified for the LR* (it overfit). Retraining the LR on the real
@@ -104,7 +104,7 @@ Findings from the self-audit (treating the extension as the attack target):
 |------|--------|
 | **DOM-injection / XSS** via `#unmaskr-test=` hook + unescaped shadow-DOM `innerHTML` | ✅ fixed — all dynamic values HTML-escaped; hook value validated as a hostname |
 | **Message-handler abuse** (`pg-block`) | ✅ hardened — payload type-checked, length-capped, score clamped |
-| **No network / no exfiltration** (`fetch`/XHR/beacon/WebSocket) | ✅ verified — none in `src/`; 100 % on-device |
+| **No network / no exfiltration** (`fetch`/XHR/beacon/WebSocket) | ✅ verified — one `fetch` in `src/`, which loads the bundled `popular.txt` from the extension itself; nothing goes over the network |
 | Strip the `#unmaskr-test` demo hook for the published build | ✅ done — gated behind `__PG_DEMO__`; `npm run build:ext:store` dead-code-eliminates it (dev build keeps it for the demo) |
 | Privacy policy — discloses local visit-count learning, no upload | ✅ done (`PRIVACY.md`) |
 | Permission justification — `<all_urls>` (needed to scan every page) | ✅ done — documented in `STORE_LISTING.md`; **dropped `tabs`** (tab URLs are already covered by host permissions) |

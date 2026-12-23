@@ -220,7 +220,36 @@ fixed and each has a regression assert in `scripts/test.ts` or an end-to-end che
 
 Fuzzer on the 79-brand corpus (2,804 attacks): **3.5 %** bypass; benign controls 0 / 212.
 Known gap found while building the demo: a digit swap combined with a lure word
-(`g00gle-login.xyz`) is rated safe.
+(`g00gle-login.xyz`) is rated safe. *(Fixed in v0.5.)*
+
+---
+
+## 6b. v0.5 follow-up (2026-12-23)
+
+v0.5 judges free-hosting customers separately and protects 165 brands. Automated security
+reviews of each commit, plus our own checks, found the issues below. All are fixed, each with a
+regression assert in `scripts/test.ts`.
+
+| ID | Finding | Fix |
+|----|---------|-----|
+| RT-27 | Trust hole already present in v0.4: a brand on *any* suffix of a big market read as official, so `google.sn.cn` was trusted. | A brand holds its name only on ordinary suffixes of a market. |
+| RT-28 | `.рус` was treated as a disguised ending, flagging ordinary Russian sites. | The ending must imitate a real one. |
+| RT-29 | Rented second levels (`paypal.com.de`) read as the brand's own country site. | Not trusted. |
+| RT-30 | Any `*-msedge.net` name passed as Microsoft plumbing; anyone can buy one. | Explicit list. |
+| RT-31 | Padding, or an innocent word such as "pineapple", hid a brand in a sub-domain. | Every occurrence is tested; bait lifts the length limit. |
+| RT-32 | Amazon S3 buckets shared one site identity, so clearing one cleared all. | Each bucket is its own site. |
+| RT-33, 36, 37 | Wildcard hosting rules could swallow the label the attacker chose. | Hosts are judged with both boundaries and the stricter verdict wins, in the rules and the ML mode. |
+| RT-34 | Two `run.app` services or two DigitalOcean Spaces shared an identity. | Exact boundaries. |
+| RT-35 | Short regulated names (`pn8india-login.com`, `gpayindia.xyz`) slipped through. | Stricter handling with bait or a cheap ending. |
+| RT-38 | Exempting ordinary words ("chaser") also hid `chaserewards.com`. | An exemption never applies when bait follows the name. |
+| RT-39 | Only the first occurrence was checked, and in `playstation-paypal.com` the weaker brand won. | Every occurrence is checked; the strictest brand is used. |
+| RT-40 | Trusting company names on business services would also have passed `paypal-gifts.onelink.me`. | Only the exact brand name, with no bait. Accepted risk: a fake that takes the bare name (`paypal.onelink.me`) is not flagged as a link, but the page it forwards to is still checked. |
+
+**Fuzzer** on the 165-brand set (5,919 attacks): **8.6 %** bypass; benign controls 0 / 394. This
+is not comparable with v0.4's 3.5 %, which ran on 79 brands. The structural attacks stay at 0 %:
+user-info trick, domain as sub-domain, homoglyphs, disguised endings. What gets through is mostly
+one-letter typos (35.5 % of bit-flips, 30.4 % of plain typos), because short and word-like names
+now need a second clue. That is a deliberate trade for fewer false alarms.
 
 ---
 

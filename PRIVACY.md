@@ -1,6 +1,6 @@
 # Unmaskr — Privacy Policy
 
-_Last updated: 2026-12-09_
+_Last updated: 2026-12-24_
 
 **Short version: Unmaskr does everything on your device and uploads nothing.
 There are no servers, no accounts, no tracking, and no third parties. Your browsing
@@ -29,8 +29,9 @@ looks at, what it stores, and what it does **not** do.
   history.
 - The detection engine ships with **offline reference lists** inside the extension:
   the Unicode confusable-character table, the Public Suffix List, the 100,000 most
-  popular sites (so well-known sites are not flagged), and the protected brands. They
-  are never fetched or updated over the network.
+  popular sites (so well-known sites are not flagged), and the protected brands with
+  their known companion sites. They are read from the extension's own files and are
+  never fetched or updated over the network.
 
 ## What is stored, and where
 
