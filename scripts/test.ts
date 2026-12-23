@@ -121,7 +121,7 @@ expect('pineapple-apple-login.com', 'flag', 'RT-31 an innocent word is not a shi
   if (a === b || c !== 'x.s3.us-east-2.amazonaws.com') throw new Error('RT-32: each bucket is its own site')
   if (parseHost('ec2-1-2.eu-west-2.compute.amazonaws.com').registrable !== 'ec2-1-2.eu-west-2.compute.amazonaws.com') throw new Error('RT-32: wildcard hosting rule')
 }
-for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-login.eastus.cloudapp.azure.com', 'paypal.qualtrics.com', 'paypal.onelink.me']) expect(d, 'flag', 'RT-33 hosting rule must not hide the chosen label')
+for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-login.eastus.cloudapp.azure.com', 'paypal-login.qualtrics.com', 'paypal-login.onelink.me', 'paypa1.onelink.me', 'faceb00k.onelink.me', 'paypall.onelink.me', 'paypal-gifts.onelink.me', 'metamask.zendesk.com', 'paypal.app.link', 'paypal.com.secure.slack.com']) expect(d, 'flag', 'RT-33 hosting rule must not hide the chosen label')
 if (parseHost('one-abc.a.run.app').registrable === parseHost('two-abc.a.run.app').registrable) throw new Error('RT-34: two run.app services share a site')
 if (parseHost('one.nyc3.digitaloceanspaces.com').registrable === parseHost('two.nyc3.digitaloceanspaces.com').registrable) throw new Error('RT-34: two Spaces share a site')
 for (const d of ['faceb00k.nyc3.digitaloceanspaces.com', 'pn8india-login.com', 'gpayindia.xyz', 'gpayindia.vercel.app', 'gpay-cards.com']) expect(d, 'flag', 'RT-34/35 review findings')
@@ -135,6 +135,11 @@ if (predictML('faceb00k.eastus.cloudapp.azure.com').level === 'safe') throw new 
 for (const d of ['chaserewards.com', 'chaserefund.com', 'npcilogin.com', 'g5tindia-refund.com', 'paypalmembers.com', 'twitch-login.com', 'walmart-refund.xyz', 'openai.com.account-check.xyz',
   'purchase-chaserewards.com', 'npcil-npcilogin.com', 'chaserewards.some-site.com', 'playstation-paypal.com', 'epicgames-hdfcbank.com'])
   expect(d, 'flag', 'RT-38 exemptions must not shield bait')
+// Found by the real-page crawl: links on the brands' own sites.
+for (const d of ['icicibank.onelink.me', 'swiggy.onelink.me', 'dropbox.slack.com', 'netflix.enterprise.slack.com', 'dropbox.gcs-web.com', 'fedex.eu.qualtrics.com', 'github.community', 'github.careers']) {
+  expect(d, 'safe', 'real-page false alarm')
+  if (predictML(d).level === 'dangerous') throw new Error('real-page false block (ML): ' + d)
+}
 for (const d of ['chaser.com.au', 'npcil.co.in', 'switch.org', 'twitchcon.net', 'santanderconsumer.it']) expect(d, 'safe', 'RT-38 ordinary or brand-owned name')
 // A misspelt brand as one word of the name.
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')

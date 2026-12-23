@@ -181,7 +181,7 @@ export const BRANDS: Brand[] = [
   { name: 'Garena', core: 'garena', common: true, nearWord: true, domain: 'garena.com', category: 'Gaming', ownsName: true },
   { name: 'Snapchat', core: 'snapchat', domain: 'snapchat.com', category: 'Social', ownsName: true },
   { name: 'ChatGPT', core: 'chatgpt', domain: 'chatgpt.com', category: 'Tech', ownsName: true },
-  { name: 'GitHub', core: 'github', common: true, nearWord: true, domain: 'github.com', category: 'Tech', ownsName: true, altDomains: ['githubusercontent.com', 'githubassets.com', 'github.blog'] },
+  { name: 'GitHub', core: 'github', common: true, nearWord: true, domain: 'github.com', category: 'Tech', ownsName: true, altDomains: ['githubusercontent.com', 'githubassets.com', 'github.blog', 'github.community', 'github.careers'] },
   { name: 'Vodafone', core: 'vodafone', domain: 'vodafone.com', category: 'Telecom', ownsName: true },
   { name: 'Indian Bank', core: 'indianbank', common: true, nearWord: true, domain: 'indianbank.in', category: 'Bank' },
   { name: 'Bank of India', core: 'bankofindia', domain: 'bankofindia.co.in', category: 'Bank', altDomains: ['bankofindia.com'] },
@@ -260,9 +260,13 @@ export const INFRA = ['akadns.net', 'edgesuite.net', 'edgekey.net', 'akamaized.n
 
 // Business services where a customer company gets its own sub-domain and the page is the
 // service's own (a sign-in, a supplier portal), never free-form content someone could
-// write. Survey, form and link services do not belong here.
+// write. Form builders and support desks do not belong here (metamask.zendesk.com is a real fake).
+// The last line was measured: about 1,200 of these hosts are in everyday use (Umbrella) and
+// none of the 393k live phishing hosts puts a brand on them. An onelink.me address only
+// forwards, and the page it lands on is checked as usual.
 export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com',
-  'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
+  'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com',
+  'slack.com', 'qualtrics.com', 'gcs-web.com', 'onelink.me'])
 
 // TLDs commonly abused for throwaway phishing domains.
 export const SUSPICIOUS_TLDS = new Set([

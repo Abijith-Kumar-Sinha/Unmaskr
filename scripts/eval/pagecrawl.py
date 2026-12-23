@@ -32,21 +32,34 @@ COLLECT = """() => {
   return out
 }"""
 
+# A fake answered locally. If it is not blocked, the extension is not running and a
+# crawl without warnings would mean nothing.
+CONTROL = "http://secure-paypal.xyz/"
+
+async def look(ctx, url, rec):
+    page = await ctx.new_page()
+    try:
+        await page.goto(url, timeout=25000, wait_until="domcontentloaded")
+        await page.wait_for_timeout(4500)  # content script + MutationObserver rescans
+        rec.update(await page.evaluate(COLLECT))
+        rec["final"] = page.url
+    finally:
+        await asyncio.wait_for(page.close(), 5)
+
+async def control(ctx, when):
+    rec = {}
+    await asyncio.wait_for(look(ctx, CONTROL, rec), 40)
+    if not rec.get("block"): sys.exit(f"control page not blocked {when} the crawl: the extension is not working")
+
 async def visit(ctx, url, results, sem):
     async with sem:
-        page = await ctx.new_page()
         rec = {"url": url}
         try:
-            await page.goto(url, timeout=25000, wait_until="domcontentloaded")
-            await page.wait_for_timeout(4500)  # content script + MutationObserver rescans
-            rec.update(await page.evaluate(COLLECT))
-            rec["final"] = page.url
+            await asyncio.wait_for(look(ctx, url, rec), 40)  # some pages hang evaluate() or close() for ever
         except Exception as e:
             rec["error"] = type(e).__name__
-        finally:
-            await page.close()
         results.append(rec)
-        flag = rec.get("block") or rec.get("bar") or (f"{len(rec.get('links', []))} links" if rec.get("links") else "")
+        flag = rec.get("block") or rec.get("bar") or (f"{len(rec.get('links', []))} links" if rec.get("links") else "") or rec.get("error", "")
         print(f"{len(results):4} {url[:60]:60} {flag}", flush=True)
 
 async def main():
@@ -59,7 +72,10 @@ async def main():
             args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
         sem = asyncio.Semaphore(5)
         t0 = time.time()
+        await ctx.route(CONTROL + "**", lambda r: r.fulfill(content_type="text/html", body="<title>control</title><p>control"))
+        await control(ctx, "before")
         await asyncio.gather(*(visit(ctx, u, results, sem) for u in urls))
+        await control(ctx, "after")
         await ctx.close()
     ok = [r for r in results if "error" not in r]
     warned = [r for r in ok if r.get("block") or r.get("bar") or r.get("links")]

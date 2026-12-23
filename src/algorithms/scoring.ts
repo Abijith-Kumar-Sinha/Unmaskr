@@ -441,6 +441,16 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     }
   }
 
+  // icicibank.onelink.me: a company's exact name on a business service. Bait, misspellings
+  // and disguised letters are still judged below.
+  if (hosted && TENANT_HOSTS.has(tld) && !subdomains.length && !lure.length && !homoglyphUsed && !userinfo && exactCoreBrand) {
+    return {
+      input, host, registrable, sld, tld, skeleton: host,
+      level: 'safe', score: 0, brand: null, similarity: 1, distance: 0, trace: [], homoglyphs: [], ops,
+      signals: [{ label: 'Business service', detail: `${tld} gives each customer company its own name and only forwards you; the page it opens is checked too.`, weight: 0 }],
+    }
+  }
+
   const signals: Signal[] = []
   let risk = 0
   const add = (label: string, detail: string, weight: number) => {

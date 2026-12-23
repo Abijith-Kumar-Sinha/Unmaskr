@@ -26,7 +26,7 @@ export interface MLVerdict {
   contributions: MLContribution[] // sorted by |contribution|, descending
 }
 
-const VOUCHED = new Set(['Official domain', 'Brand name on a country domain', 'Verified bank domain', 'Delivery network', 'Well-known site'])
+const VOUCHED = new Set(['Official domain', 'Brand name on a country domain', 'Verified bank domain', 'Delivery network', 'Well-known site', 'Business service'])
 
 export function predictML(input: string): MLVerdict {
   const v = predict(input, false)
