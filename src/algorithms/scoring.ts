@@ -15,7 +15,6 @@ import {
   SUSPICIOUS_TLDS,
   COMMON_TLDS,
   LURE_WORDS,
-  COMPANION_WORDS,
   type Brand,
 } from '../data/brands'
 
@@ -275,15 +274,12 @@ function stripEdges(s: string): string {
 // Near matches that are different words, not misspellings: see Brand.nearWord. And for
 // names that are a few letters plus 'bank' or 'india', the shared ending hides how
 // different they are (ambank / aubank, knnindia / pnbindia), so the short part must match.
-function differentWord(b: Brand, word: string, dist: number, disguised: boolean): boolean {
+function differentWord(b: Brand, word: string, dist: number, strongDisguise: boolean): boolean {
   if (b.notIn?.some((w) => word.includes(w))) return true
   if (b.nearWord && dist > 0.25 && (dist > 1 || word[0] !== b.core[0])) return true
   const stem = /^(..)bank$|^(...)india$/.exec(b.core)
-  return stem !== null && !disguised && !word.includes(stem[1] ?? stem[2])
+  return stem !== null && !strongDisguise && !word.includes(stem[1] ?? stem[2])
 }
-
-// Edits that look or feel like the original: a digit for a letter, a neighbouring key, a swap.
-const isDisguise = (trace: EditOp[]) => trace.some((o) => o.kind === 'visual' || o.kind === 'keyboard' || o.type === 'transpose')
 
 function misspeltWord(label: string, tokens: string[], corroborated: boolean, brands: Brand[]) {
   const words = new Set([...tokens, stripEdges(label)])
@@ -297,7 +293,7 @@ function misspeltWord(label: string, tokens: string[], corroborated: boolean, br
       const sim = similarity(editDistanceOnly(w, b.core), w, b.core)
       if (sim < 0.8 || sim <= bestSim) continue
       const { trace, distance } = weightedEditDistance(w, b.core)
-      if (differentWord(b, w, distance, isDisguise(trace))) continue
+      if (differentWord(b, w, distance, trace.some((o) => o.kind === 'visual' || o.type === 'transpose'))) continue
       const visual = trace.every((o) => o.type === 'match' || (o.kind === 'visual' && /\d/.test(o.a ?? '')))
       if (visual || (corroborated && b.core.length >= 6)) { best = { brand: b, word: w, visual }; bestSim = sim }
     }
@@ -532,14 +528,15 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // (ABLATE.comboStrictOnly measures that trade-off).
     const asWord = b ? !b.generic && (!ABLATE.comboStrictOnly || STRICT_COMBO.has(b.category)) && tokens.includes(b.core) : false
     // A bank / payment / government brand glued to another word at either end
-    // (onlinehdfcbank.com, paytmpay.com): regulated brands do not do this either.
-    const glued = b ? !ABLATE.noGluedStrict && !b.generic && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
+    // (onlinehdfcbank.com, paytmpay.com): regulated brands do not do this
+    // either, except multinationals (`ownsName`), which own many side sites (santanderconsumer.it).
+    const glued = b ? !ABLATE.noGluedStrict && !b.generic && !b.ownsName && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
       (sldSkel.startsWith(b.core) || sldSkel.endsWith(b.core)) : false
-    // A global brand glued to a neutral word (amazon699.net, facebookprofile.co).
-    // Names that turn up inside many unrelated sites (`common`) need digits or a
-    // leftover too short to be a word (apple7.net, wwwgoogle.com).
+    // A global brand glued to digits or to a scrap too short to be a word (amazon699.net,
+    // wwwgoogle.com). A neutral WORD is not enough: that rule was a quarter of all false
+    // alarms (spotifystats, santanderconsumer) for 3 points of live phishing.
     const gluedGlobal = b ? !ABLATE.noGluedGlobal && !b.generic && b.core.length >= 5 && b.category !== 'Your site' &&
-      (!b.common || /\d/.test(rest) || rest.length <= 3 || /^(?:www|com)?\|(?:www|com)?$/.test(rest)) && (/\d/.test(rest) || !COMPANION_WORDS.some((w) => rest.includes(w))) : false
+      (/\d/.test(rest) || rest.length <= 3 || /^(?:www|com)?\|(?:www|com)?$/.test(rest)) : false
     if (b && sld !== b.core && standsAlone(b, sldSkel) &&
       (corroborated || ((asWord || glued || gluedGlobal) && (ABLATE.noEstablished || !ESTABLISHED.has(registrable))))) {
       impersonated = b
@@ -562,13 +559,13 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // Brands that are ordinary words need corroboration. (Experiment, off: also
     // demand a disguise-type edit for short names; it cost 5.4 points of recall
     // on registered lookalikes to remove 14 held-out false alarms.)
-    const disguised = isDisguise(rr.trace)
+    const disguised = rr.trace.some((o) => o.kind === 'visual' || o.kind === 'keyboard' || o.type === 'transpose')
     const corroboratedNear = lure.length > 0 || tldSuspicious || homoglyphUsed
     const doubled = rr.trace.some((o, i) => o.type === 'del' && (o.a === rr.trace[i - 1]?.a || o.a === rr.trace[i + 1]?.a))
     const shortOk = corroboratedNear || (disguised && (nearest.core.length > 4 || visual || swapped)) || doubled || (!nearest.nearWord && nearest.core.length > 4 && (!ABLATE.shortCoreRule || nearest.core.length > 5))
     // …unless the name is long: a typo of 'telegram' is not an ordinary word.
     const genericOk = !nearest.generic || corroboratedNear || nearest.core.length >= 8
-    if ((bestSim >= 0.8 || shortCoreSwap) && shortOk && genericOk && !differentWord(nearest, sldSkel, bestDist, disguised)) {
+    if ((bestSim >= 0.8 || shortCoreSwap) && shortOk && genericOk && !differentWord(nearest, sldSkel, bestDist, visual || swapped)) {
       impersonated = nearest
       const how = visual ? ', via a digit/letter swap' : swapped ? ', via swapped letters' : ''
       add('Look-alike of a brand', `'${sld}' is ${Math.round(bestSim * 100)}% similar to '${nearest.core}' (${nearest.name})${how}.`, visual ? 0.45 : 0.3)

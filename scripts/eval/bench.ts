@@ -6,8 +6,9 @@
 // Positives: dnstwist registered lookalikes, split BY BRAND, and live phishing domains
 //            (Phishing.Database, MIT; hosts split by registrable domain).
 // Negatives: Tranco ranks 100,001-1M (below the popularity gate). Slices of i % 5:
-//            0 and 2 were used by earlier versions, 1 is dev, 3 is test, 4 is kept for a later version.
-//            Test only: every third site that is new in the Dec 2026 Tranco list, so it
+//            0 and 2 were used by earlier versions, 1 is dev, 3 was the first v0.5 exam (its
+//            false-alarm result led to one more round of changes), 4 is the final exam.
+//            Test only: a third of the sites new in the Dec 2026 Tranco list (another third per exam), so it
 //            cannot be in the popularity or companion lists (built from June).
 // `--dump` is refused for the test half, so nobody can tune on its misses by accident.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
@@ -46,14 +47,14 @@ const official = new Set(BRANDS.flatMap((b) => [b.domain, ...(b.altDomains ?? []
 const protectedDomains = new Set(BRANDS.map((b) => b.domain))
 const all = lines('raw/top-1m.csv').map((r) => r.split(',')[1])
 const top = new Set(all)
-const neg = all.slice(100000).filter((_, i) => (half === 'dev' ? i % 5 === 1 : i % 5 === 3))
+const neg = all.slice(100000).filter((_, i) => (half === 'dev' ? i % 5 === 1 : i % 5 === 4))
   .filter((_, i) => half === 'test' || !full || i % 3 === 0) // a third is enough for a full dev run
 
 // Full host names people's devices really look up (Cisco Umbrella), dev half: covers
 // sub-domains and free hosting, which bare Tranco domains never do.
 const phish = new Set(lines('raw/phishdb/active.txt'))
 const hosts = lines('raw/umbrella.txt').filter((h, i) => i % 16 === (half === 'dev' ? 0 : 2) && h.includes('.') && !phish.has(h))
-const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 0) : []
+const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 1) : []
 const twist: { d: string; fam: string }[] = []
 const seen = new Set<string>()
 for (const l of lines('dnstwist44/all.csv')) {

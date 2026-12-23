@@ -56,7 +56,7 @@ export const BRANDS: Brand[] = [
     altDomains: ['googleapis.com', 'gstatic.com', 'googleusercontent.com', 'googletagmanager.com', 'googlevideo.com', 'googlesyndication.com', 'googleadservices.com', 'googletagservices.com', 'google-analytics.com', 'googledomains.com', 'withgoogle.com', 'goo.gl', 'gmail.com', 'googlemail.com'] },
   { name: 'Microsoft', core: 'microsoft', domain: 'microsoft.com', category: 'Tech', ownsName: true,
     altDomains: ['microsoftonline.com', 'onmicrosoft.com', 's-microsoft.com', 'office.com', 'live.com', 'outlook.com', 'msftauth.net', 'windows.net', 'azureedge.net', 'sharepoint.com'] },
-  { name: 'Apple', core: 'apple', common: true, notIn: ['pineapple', 'applebee', 'applesauce', 'appleton', 'grapple'], domain: 'apple.com', category: 'Tech', ownsName: true,
+  { name: 'Apple', core: 'apple', common: true, notIn: ['apply', 'pineapple', 'applebee', 'applesauce', 'appleton', 'grapple'], domain: 'apple.com', category: 'Tech', ownsName: true,
     altDomains: ['apple-dns.net', 'icloud.com', 'mzstatic.com', 'cdn-apple.com', 'apple.news', 'apple-cloudkit.com', 'apple-mapkit.com'] },
   { name: 'Facebook', core: 'facebook', domain: 'facebook.com', category: 'Social', ownsName: true,
     altDomains: ['fbcdn.net', 'fb.com', 'facebook.net'] },
@@ -69,7 +69,7 @@ export const BRANDS: Brand[] = [
   { name: 'YouTube', core: 'youtube', common: true, domain: 'youtube.com', category: 'Media', ownsName: true,
     altDomains: ['youtu.be', 'ytimg.com', 'youtube-nocookie.com'] },
   // Shopping
-  { name: 'Amazon', core: 'amazon', notIn: ['amazonia', 'amazonas', 'amazonen'], domain: 'amazon.in', category: 'Shopping', ownsName: true,
+  { name: 'Amazon', core: 'amazon', notIn: ['amaron', 'amazonia', 'amazonas', 'amazonen'], domain: 'amazon.in', category: 'Shopping', ownsName: true,
     altDomains: ['amazonaws.com', 'amazon-adsystem.com', 'ssl-images-amazon.com', 'media-amazon.com', 'images-amazon.com', 'primevideo.com', 'a2z.com', 'amzn.to', 'amazon.jobs', 'amazon.science', 'amazonvideo.com', 'amazonpay.in', 'aboutamazon.com', 'aboutamazon.in', 'aboutamazon.co.uk', 'amazongamestudios.com', 'assoc-amazon.com', 'assoc-amazon.co.uk', 'amazonaws-china.com', 'amazontrust.com', 'amazonalexa.com'] },
   { name: 'Flipkart', core: 'flipkart', domain: 'flipkart.com', category: 'Shopping', ownsName: true,
     altDomains: ['flixcart.com', 'fkrt.it', 'flipkartcareers.com'] },
@@ -85,7 +85,7 @@ export const BRANDS: Brand[] = [
   { name: 'UIDAI (Aadhaar)', core: 'uidai', domain: 'uidai.gov.in', category: 'Government' },
   { name: 'DigiLocker', core: 'digilocker', domain: 'digilocker.gov.in', category: 'Government' },
   { name: 'Parivahan (e-Challan)', core: 'parivahan', domain: 'parivahan.gov.in', category: 'Government' },
-  { name: 'NPCI', core: 'npci', domain: 'npci.org.in', category: 'Payments' },
+  { name: 'NPCI', core: 'npci', notIn: ['npcil'], domain: 'npci.org.in', category: 'Payments' },
   { name: 'LIC', core: 'licindia', domain: 'licindia.in', category: 'Insurance' },
   { name: 'IndusInd Bank', core: 'indusind', domain: 'indusind.com', category: 'Bank' },
   { name: 'Yes Bank', core: 'yesbank', domain: 'yesbank.in', category: 'Bank' },
@@ -108,8 +108,8 @@ export const BRANDS: Brand[] = [
   { name: 'Steam', core: 'steamcommunity', domain: 'steamcommunity.com', category: 'Gaming', altDomains: ['steampowered.com', 'steamstatic.com'] },
   { name: 'DocuSign', core: 'docusign', domain: 'docusign.com', category: 'Tech', ownsName: true, altDomains: ['docusign.net'] },
   { name: 'Dropbox', core: 'dropbox', domain: 'dropbox.com', category: 'Tech', ownsName: true, altDomains: ['dropboxusercontent.com', 'db.tt'] },
-  { name: 'Adobe', core: 'adobe', common: true, domain: 'adobe.com', category: 'Tech', ownsName: true, altDomains: ['adobelogin.com', 'typekit.net'] },
-  { name: 'OneDrive', core: 'onedrive', domain: 'onedrive.com', category: 'Tech', altDomains: ['1drv.ms', 'live.com'] },
+  { name: 'Adobe', core: 'adobe', notIn: ['adore'], common: true, domain: 'adobe.com', category: 'Tech', ownsName: true, altDomains: ['adobelogin.com', 'typekit.net'] },
+  { name: 'OneDrive', core: 'onedrive', notIn: ['icedrive'], domain: 'onedrive.com', category: 'Tech', altDomains: ['1drv.ms', 'live.com'] },
   { name: 'Yahoo', core: 'yahoo', domain: 'yahoo.com', category: 'Tech', ownsName: true, altDomains: ['yimg.com'] },
   { name: 'Spotify', core: 'spotify', domain: 'spotify.com', category: 'Media', ownsName: true, altDomains: ['scdn.co', 'spotifycdn.com', 'spotifyforbrands.com', 'byspotify.com'] },
   { name: 'Telegram', core: 'telegram', notIn: ['telegraf', 'telegraph'], domain: 'telegram.org', category: 'Social', generic: true, altDomains: ['t.me', 'telegram.me'] },
@@ -118,7 +118,7 @@ export const BRANDS: Brand[] = [
   { name: 'DHL', core: 'dhl', domain: 'dhl.com', category: 'Logistics', ownsName: true },
   { name: 'FedEx', core: 'fedex', domain: 'fedex.com', category: 'Logistics', ownsName: true },
   { name: 'Wells Fargo', core: 'wellsfargo', domain: 'wellsfargo.com', category: 'Bank', altDomains: ['wellsfargo.net', 'wellsfargoadvisors.com'] },
-  { name: 'Chase', core: 'chase', domain: 'chase.com', category: 'Bank', generic: true },
+  { name: 'Chase', core: 'chase', notIn: ['chaser', 'purchase'], domain: 'chase.com', category: 'Bank', generic: true },
   { name: 'Bank of America', core: 'bankofamerica', domain: 'bankofamerica.com', category: 'Bank', altDomains: ['bofa.com'] },
   { name: 'American Express', core: 'americanexpress', domain: 'americanexpress.com', category: 'Bank', altDomains: ['aexp.com'] },
   { name: 'HSBC', core: 'hsbc', domain: 'hsbc.com', category: 'Bank', altDomains: ['hsbc.co.in', 'hsbc.co.uk', 'hsbc.com.hk', 'hsbc.de', 'hsbc.bm', 'hsbc.com.my', 'hsbc.com.ph', 'hsbc.com.br', 'hsbc.us', 'hsbc.fr', 'hsbc.ca', 'hsbc.com.sg', 'hsbc.com.au', 'hsbc.com.cn', 'hsbc.com.mx', 'hsbc.ae', 'hsbc.com.tw', 'hsbc.com.vn', 'hsbc.lk', 'hsbc.ru', 'hsbcnet.com'] },
@@ -126,9 +126,9 @@ export const BRANDS: Brand[] = [
   { name: 'Exodus', core: 'exodus', domain: 'exodus.com', category: 'Crypto', generic: true },
   // India
   { name: 'Swiggy', core: 'swiggy', domain: 'swiggy.com', category: 'Shopping', ownsName: true },
-  { name: 'Zomato', core: 'zomato', domain: 'zomato.com', category: 'Shopping', ownsName: true },
+  { name: 'Zomato', core: 'zomato', notIn: ['tomato'], domain: 'zomato.com', category: 'Shopping', ownsName: true },
   { name: 'Meesho', core: 'meesho', domain: 'meesho.com', category: 'Shopping', ownsName: true },
-  { name: 'Nykaa', core: 'nykaa', domain: 'nykaa.com', category: 'Shopping', ownsName: true },
+  { name: 'Nykaa', core: 'nykaa', notIn: ['nyaa'], domain: 'nykaa.com', category: 'Shopping', ownsName: true },
   { name: 'AJIO', core: 'ajio', domain: 'ajio.com', category: 'Shopping' },
   { name: 'MakeMyTrip', core: 'makemytrip', domain: 'makemytrip.com', category: 'Travel' },
   { name: 'Zerodha', core: 'zerodha', domain: 'zerodha.com', category: 'Finance' },
@@ -147,14 +147,12 @@ export const BRANDS: Brand[] = [
   { name: 'Royal Mail', core: 'royalmail', common: true, nearWord: true, domain: 'royalmail.com', category: 'Logistics', altDomains: ['royalmail.net'] },
   { name: 'Evri', core: 'myhermes', domain: 'evri.com', category: 'Logistics', altDomains: ['hermesworld.com', 'myhermes.de', 'myhermes.at'] },
   { name: 'Australia Post', core: 'auspost', domain: 'auspost.com.au', category: 'Logistics' },
-  { name: 'Purolator', core: 'purolator', domain: 'purolator.com', category: 'Logistics' },
   { name: 'Blue Dart', core: 'bluedart', domain: 'bluedart.com', category: 'Logistics' },
   { name: 'Delhivery', core: 'delhivery', common: true, nearWord: true, domain: 'delhivery.com', category: 'Logistics' },
   { name: 'DTDC', core: 'dtdc', domain: 'dtdc.com', category: 'Logistics', altDomains: ['dtdc.in', 'dtdc.co.in'] },
   { name: 'E-ZPass / EZDrive', core: 'ezdrivema', domain: 'ezdrivema.com', category: 'Government' },
   { name: 'Rakuten', core: 'rakuten', domain: 'rakuten.co.jp', category: 'Shopping', ownsName: true, altDomains: ['rakuten.com'] },
   { name: 'eBay', core: 'ebay', domain: 'ebay.com', category: 'Shopping', ownsName: true, altDomains: ['ebayimg.com', 'ebaystatic.com'] },
-  { name: 'Walmart', core: 'walmart', domain: 'walmart.com', category: 'Shopping', ownsName: true },
   { name: 'AliExpress', core: 'aliexpress', common: true, nearWord: true, domain: 'aliexpress.com', category: 'Shopping', ownsName: true },
   { name: 'Shopee', core: 'shopee', common: true, nearWord: true, domain: 'shopee.com', category: 'Shopping', ownsName: true },
   { name: 'Mercado Libre', core: 'mercadolibre', domain: 'mercadolibre.com', category: 'Shopping', ownsName: true },
@@ -181,14 +179,9 @@ export const BRANDS: Brand[] = [
   { name: 'PancakeSwap', core: 'pancakeswap', domain: 'pancakeswap.finance', category: 'Crypto', altDomains: ['pancakeswap.com'] },
   { name: 'Blockchain.com', core: 'blockchain', domain: 'blockchain.com', category: 'Crypto', generic: true },
   { name: 'Garena', core: 'garena', common: true, nearWord: true, domain: 'garena.com', category: 'Gaming', ownsName: true },
-  { name: 'Twitch', core: 'twitch', common: true, nearWord: true, domain: 'twitch.tv', category: 'Social', ownsName: true },
   { name: 'Snapchat', core: 'snapchat', domain: 'snapchat.com', category: 'Social', ownsName: true },
-  { name: 'Epic Games', core: 'epicgames', domain: 'epicgames.com', category: 'Gaming', altDomains: ['epicgames.dev', 'epicgames.net'] },
-  { name: 'PlayStation', core: 'playstation', domain: 'playstation.com', category: 'Gaming', ownsName: true },
   { name: 'ChatGPT', core: 'chatgpt', domain: 'chatgpt.com', category: 'Tech', ownsName: true },
-  { name: 'OpenAI', core: 'openai', common: true, nearWord: true, domain: 'openai.com', category: 'Tech', ownsName: true },
   { name: 'GitHub', core: 'github', common: true, nearWord: true, domain: 'github.com', category: 'Tech', ownsName: true, altDomains: ['githubusercontent.com', 'githubassets.com', 'github.blog'] },
-  { name: 'Verizon', core: 'verizon', domain: 'verizon.com', category: 'Telecom', ownsName: true, altDomains: ['verizonwireless.com'] },
   { name: 'Vodafone', core: 'vodafone', domain: 'vodafone.com', category: 'Telecom', ownsName: true },
   { name: 'Indian Bank', core: 'indianbank', common: true, nearWord: true, domain: 'indianbank.in', category: 'Bank' },
   { name: 'Bank of India', core: 'bankofindia', domain: 'bankofindia.co.in', category: 'Bank', altDomains: ['bankofindia.com'] },
@@ -280,16 +273,6 @@ export const SUSPICIOUS_TLDS = new Set([
 export const COMMON_TLDS = new Set([
   'com', 'in', 'co', 'org', 'net', 'gov', 'app', 'io', 'me', 'info', 'dev', 'biz', 'edu',
 ])
-
-// Words that sit next to a brand name on real companion, fan and tool sites
-// (spotifystats, insidefacebook, microsoftazurecdn) and rarely in phishing. They only
-// switch off the weakest rule: brand glued to a neutral word, no bait, no digits.
-export const COMPANION_WORDS = [
-  'content', 'cdn', 'static', 'assets', 'images', 'analytics', 'adservices', 'apis', 'about', 'inside', 'games', 'game', 'gold',
-  'music', 'stats', 'studio', 'studios', 'directory', 'downloader', 'followers', 'history', 'press', 'news', 'corp', 'jobs', 'brand', 'labs', 'forum',
-  'daily', 'watch', 'stream', 'video', 'azure', 'marketing', 'partners', 'party', 'fans', 'servers', 'merch', 'academy',
-  'promotion', 'junkie', 'investor', 'stories', 'sports', 'finance',
-]
 
 // Words attackers bolt onto a brand to manufacture urgency. The second line is
 // India-specific bait (net-banking, Aadhaar/KYC, e-challan, parcel redelivery).
