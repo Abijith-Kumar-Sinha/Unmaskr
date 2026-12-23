@@ -92,7 +92,7 @@ const ASCII_ONLY = /^[\x00-\x7f]*$/
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
 
-export function parseHost(input: string) {
+export function parseHost(input: string, noWild = false) {
   let host = input.trim().toLowerCase()
   let userinfo = ''
   // A full URL, or anything with a username part or a backslash, is parsed by
@@ -138,9 +138,9 @@ export function parseHost(input: string) {
   const labels = host.split('.').filter(Boolean)
   // Split off the registrable label using the full Public Suffix List, so a
   // brand on any ccTLD (amazon.co.jp, google.com.ua) is read correctly.
-  const { sld, suffix: tld, subdomains, registrable, hosted } = registrableParts(host)
+  const { sld, suffix: tld, subdomains, registrable, hosted, wild } = registrableParts(host, noWild)
   const lastLabel = labels[labels.length - 1] ?? ''
-  return { host, labels, tld, sld, subdomains, lastLabel, registrable, hosted, userinfo }
+  return { host, labels, tld, sld, subdomains, lastLabel, registrable, hosted, wild, userinfo }
 }
 
 const STRICT_COMBO = new Set(['Bank', 'Payments', 'Government', 'Finance', 'Insurance', 'Telecom', 'Logistics', 'Travel'])
@@ -306,7 +306,18 @@ function misspeltWord(label: string, tokens: string[], corroborated: boolean, br
 }
 
 export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<string>): Verdict {
-  const { host, tld, sld, subdomains, lastLabel, registrable, hosted: onHosting, userinfo } = parseHost(input)
+  const v = judge(input, extraBrands, allow, false)
+  // On hosts like *.ewp.live the '*' label may be the attacker's own choice
+  // (www.paypa1-login.ewp.live), so judge the address with that label as the name too and
+  // keep the stricter verdict. The site identity (allowlist key) stays the exact one.
+  const { wild, registrable } = parseHost(input)
+  if (!wild || v.level !== 'safe' || allow?.has(registrable)) return v
+  const w = judge(input, extraBrands, undefined, true)
+  return w.level === 'safe' ? v : { ...w, registrable: v.registrable }
+}
+
+function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefined, noWild: boolean): Verdict {
+  const { host, tld, sld, subdomains, lastLabel, registrable, hosted: onHosting, userinfo } = parseHost(input, noWild)
   const hosted = onHosting && !ABLATE.noHosting
   // Learned ("your site") brands are lookalike *targets* only — never a pass
   // for the domain itself. Otherwise 3 visits to a lookalike that slipped past

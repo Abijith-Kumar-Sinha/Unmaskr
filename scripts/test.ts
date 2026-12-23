@@ -125,6 +125,11 @@ for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-log
 if (parseHost('one-abc.a.run.app').registrable === parseHost('two-abc.a.run.app').registrable) throw new Error('RT-34: two run.app services share a site')
 if (parseHost('one.nyc3.digitaloceanspaces.com').registrable === parseHost('two.nyc3.digitaloceanspaces.com').registrable) throw new Error('RT-34: two Spaces share a site')
 for (const d of ['faceb00k.nyc3.digitaloceanspaces.com', 'pn8india-login.com', 'gpayindia.xyz', 'gpayindia.vercel.app', 'gpay-cards.com']) expect(d, 'flag', 'RT-34/35 review findings')
+for (const d of ['www.paypa1-login.ewp.live', 'a.faceb00k.ewp.live', 'a.sbi-login.ewp.live', 'pay.pal.ewp.live']) {
+  expect(d, 'flag', 'RT-36 every check runs on the label a hosting * stands for')
+  if (analyze(d).registrable !== d) throw new Error('RT-36: site identity must stay exact: ' + d)
+  if (analyze(d, [], new Set([d])).level !== 'safe') throw new Error('RT-36: a reported page must be cleared: ' + d)
+}
 // A misspelt brand as one word of the name.
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
 // Ordinary words and names that only look close.
