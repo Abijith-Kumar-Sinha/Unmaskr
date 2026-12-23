@@ -239,18 +239,22 @@ export function oauthRedirectTarget(href: string, depth = 0): string | null {
 // Ablation hook: with ABLATE.noSkeleton the engine compares raw labels.
 const skel = (s: string) => (ABLATE.noSkeleton ? s.normalize('NFC').toLowerCase() : skeleton(s))
 
+const atWordStart = (before: string) => /(?:^|[-_\d#])$/.test(before) || EDGE.some((w) => before.endsWith(w) && (w.length > 3 || before === w))
+
 // Is the brand really there as a name? Ordinary-word and very short names (booking, apple, ebay)
 // must start a word, or follow bait or digits: 'applemusic' and 'loginbooking2' yes,
 // 'purchase', 'pineapple' and 'golfbooking' no.
 function standsAlone(b: Brand, label: string): boolean {
+  // Bait right behind the name settles it: 'chaserewards' is chase + rewards, not 'chaser'.
+  const at = label.indexOf(b.core)
+  if (at >= 0 && atWordStart(label.slice(0, at)) && LURE_WORDS.some((w) => label.startsWith(w, at + b.core.length))) return true
   // Remove the innocent words first, so they cannot be used as a shield
   // (pineapple-appleid-apple.com still contains the brand).
   for (const w of b.notIn ?? []) label = label.split(w).join('#')
   if (!label.includes(b.core)) return false
   if (!b.generic && !b.common && b.core.length > 4) return true
   for (let i = label.indexOf(b.core); i >= 0; i = label.indexOf(b.core, i + 1)) {
-    const before = label.slice(0, i)
-    if (/(?:^|[-_\d#])$/.test(before) || EDGE.some((w) => before.endsWith(w) && (w.length > 3 || before === w))) return true
+    if (atWordStart(label.slice(0, i))) return true
   }
   return false
 }
@@ -293,7 +297,7 @@ function misspeltWord(label: string, tokens: string[], corroborated: boolean, br
       const sim = similarity(editDistanceOnly(w, b.core), w, b.core)
       if (sim < 0.8 || sim <= bestSim) continue
       const { trace, distance } = weightedEditDistance(w, b.core)
-      if (differentWord(b, w, distance, trace.some((o) => o.kind === 'visual' || o.type === 'transpose'))) continue
+      if (differentWord(b, w, distance, trace.some((o) => o.kind === 'visual' || o.type === 'transpose' || (corroborated && o.kind === 'keyboard')))) continue
       const visual = trace.every((o) => o.type === 'match' || (o.kind === 'visual' && /\d/.test(o.a ?? '')))
       if (visual || (corroborated && b.core.length >= 6)) { best = { brand: b, word: w, visual }; bestSim = sim }
     }
@@ -530,7 +534,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // A bank / payment / government brand glued to another word at either end
     // (onlinehdfcbank.com, paytmpay.com): regulated brands do not do this
     // either, except multinationals (`ownsName`), which own many side sites (santanderconsumer.it).
-    const glued = b ? !ABLATE.noGluedStrict && !b.generic && !b.ownsName && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
+    const glued = b ? !ABLATE.noGluedStrict && !b.generic && (!b.ownsName || b.category === 'Payments') && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
       (sldSkel.startsWith(b.core) || sldSkel.endsWith(b.core)) : false
     // A global brand glued to digits or to a scrap too short to be a word (amazon699.net,
     // wwwgoogle.com). A neutral WORD is not enough: that rule was a quarter of all false
@@ -565,7 +569,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     const shortOk = corroboratedNear || (disguised && (nearest.core.length > 4 || visual || swapped)) || doubled || (!nearest.nearWord && nearest.core.length > 4 && (!ABLATE.shortCoreRule || nearest.core.length > 5))
     // …unless the name is long: a typo of 'telegram' is not an ordinary word.
     const genericOk = !nearest.generic || corroboratedNear || nearest.core.length >= 8
-    if ((bestSim >= 0.8 || shortCoreSwap) && shortOk && genericOk && !differentWord(nearest, sldSkel, bestDist, visual || swapped)) {
+    if ((bestSim >= 0.8 || shortCoreSwap) && shortOk && genericOk && !differentWord(nearest, sldSkel, bestDist, visual || swapped || (disguised && corroboratedNear))) {
       impersonated = nearest
       const how = visual ? ', via a digit/letter swap' : swapped ? ', via swapped letters' : ''
       add('Look-alike of a brand', `'${sld}' is ${Math.round(bestSim * 100)}% similar to '${nearest.core}' (${nearest.name})${how}.`, visual ? 0.45 : 0.3)

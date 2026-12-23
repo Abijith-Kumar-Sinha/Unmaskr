@@ -219,6 +219,15 @@ export const BRANDS: Brand[] = [
   { name: 'NSDL', core: 'nsdl', domain: 'nsdl.co.in', category: 'Finance', altDomains: ['nsdl.com'] },
   { name: 'PM-KISAN', core: 'pmkisan', domain: 'pmkisan.gov.in', category: 'Government' },
   { name: 'GST Portal', core: 'gstindia', common: true, nearWord: true, domain: 'gst.gov.in', category: 'Government' },
+  // Rarely phished by name (0-4 live hosts of 393k) but their names sit in many ordinary
+  // sites: warn only beside bait or on a cheap address (`generic`).
+  { name: 'Walmart', core: 'walmart', domain: 'walmart.com', category: 'Shopping', ownsName: true, generic: true },
+  { name: 'Verizon', core: 'verizon', domain: 'verizon.com', category: 'Telecom', ownsName: true, altDomains: ['verizonwireless.com'], generic: true },
+  { name: 'Epic Games', core: 'epicgames', domain: 'epicgames.com', category: 'Gaming', altDomains: ['epicgames.dev', 'epicgames.net'], generic: true },
+  { name: 'PlayStation', core: 'playstation', domain: 'playstation.com', category: 'Gaming', ownsName: true, generic: true },
+  { name: 'Twitch', core: 'twitch', domain: 'twitch.tv', category: 'Social', ownsName: true, generic: true },
+  { name: 'OpenAI', core: 'openai', domain: 'openai.com', category: 'Tech', ownsName: true, generic: true },
+  { name: 'Purolator', core: 'purolator', domain: 'purolator.com', category: 'Logistics', generic: true },
 ]
 
 // Registries where only verified institutions can register a name: RBI made
