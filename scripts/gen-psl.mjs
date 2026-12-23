@@ -20,6 +20,26 @@ const EXTRA_HOSTING = ['weebly.com', 'weeblysite.com', 'godaddysites.com', 'glit
   'mybluehost.me', 'repl.co', 'runcloud.link', 'temp-site.link', 'brizy.site', 'umbler.net', 'webwave.dev', 'ubpages.com',
   'justns.ru', 'azurewebsites.net', 'herokuapp.com', 'typedream.app', 'gitbook.io', 'trycloudflare.com', 'easywp.com',
   'pantheonsite.io', 'square.site', 'wixsite.com', 'ewp.live', 'webspace.re', 'codeanyapp.com', 'selcdn.ru', 'fleek.co', 'ic0.app',
+  // Popular self-service hosts and free DNS names with 6+ live phishing hosts (dev half of
+  // Phishing.Database), minus hacked universities, mail trackers and company proxies.
+  'appdomain.cloud', 'teachable.com', 'crabdance.com', 'app.link', 'temporary.link', 'beget.tech', 'myqcloud.com', 'zzux.com', 'serv00.net', 'easy.co',
+  'wikaba.com', 'page.link', 'work.gd', 'myportfolio.com', 'ydns.eu', 'rf.gd', 'temporary.site', 'secureserver.net', 'moonfruit.com', 'zyns.com',
+  'otzo.com', 'short.gy', 'jimdofree.com', 'wpengine.com', 'b-cdn.net', 'sibforms.com', 'dns.army', 'dynamic-dns.net', 'mrbonus.com', 'byethost7.com',
+  'c1.biz', 'typeform.com', 'ocry.com', 'studio.site', 'edgeone.app', 'dnset.com', 'nxcli.net', 'flywheelsites.com', 'unaux.com', 'myddns.me',
+  'epizy.com', '25u.com', 'tripod.com', 'itsaol.com', 'myftpupload.com', 'dns04.com', 'softlayer.net', 'mytemp.website', 'kesug.com', 'serveuser.com',
+  'codesandbox.io', 'tiiny.site', 'mixh.jp', 'nxcli.io', 'netlify.com', 'ezua.com', 'dns05.com', 'regruhosting.ru', 'inmotionhosting.com', 'sslip.io',
+  'flazio.com', 'misecure.com', 'serveusers.com', 'kinsta.cloud', 'run.place', 'dumb1.com', 'x24hr.com', '4pu.com', 'netsolhost.com', 'my03.com',
+  'tumblr.com', 'jetos.com', 'stackstaging.com', 'mybigcommerce.com', 'sitey.me', 'free.nf', 'linkpc.net', 'onedumb.com', 'ourhobby.com',
+  'squarespace.com', 'dvrlists.com', 'cabanova.com', 'odoo.com', 'itemdb.com', 'x10.mx', 'hostingersite.com', 'ct.ws', 'webnode.page', 'publicvm.com',
+  'myclickfunnels.com', 'qpoe.com', 'firebaseio.com', 'mydomain.zone', 'cloudwaysapps.com', 'webhostbox.net', 'ignorelist.com', 'fourthwall.com',
+  'webmo.fr', 'webnode.com', 'arweave.net', 'somee.com', 'ucoz.net', 'mywebsitetransfer.com', 'freetcp.com', 'websitetestlink.com',
+  'shopifypreview.com', 'creatorlink.net', 'sieraddns.com', 'systeme.io', 'wuaze.com', 'mooo.com', '42web.io', 'mrbasic.com', 'bget.ru', 'vizvaz.com',
+  'qhigh.com', 'myz.info', 'hs-sites.com', 'thehost.com.ua', 'm-pages.com', 'odns.fr', 'infinityfreeapp.com', 'shoprenter.hu', 'myhuaweicloud.com',
+  'neocities.org', 'hvvc.us', 'thinkific.com', 'us.to', 'lovestoblog.com', 'xsrv.jp', 'e-kei.pl', 'bitrix24.site', 'home.pl', 'netsons.org',
+  'peraichi.com', '8b.io', 'unifiedlayer.com', 'hs-sites-eu1.com', 'meusitehostgator.com.br', 'v6.rocks', 'faqserv.com', '1gb.ru', 'ftp1.biz',
+  'ddnss.eu', 'jumpingcrab.com', 'strangled.net', 'ns1.name', 'ghost.io', 'ct8.pl', 'binero.se', 'koyeb.app', 'myddns.com', 'bravesites.com',
+  'nazwa.pl',
+  '*.cloudapp.azure.com', 'zendesk.com', 'freshdesk.com', 'notion.site',
   // Customer content on a brand's own domain: never "official" for that brand.
   'amazonaws.com', 'windows.net', 'sharepoint.com', 'onmicrosoft.com', 'googleusercontent.com', 'sites.google.com', 'script.google.com',
   // Blogger's country copies (blogspot.com itself is in the list).
@@ -30,9 +50,8 @@ const EXTRA_HOSTING = ['weebly.com', 'weeblysite.com', 'godaddysites.com', 'glit
 const hosting = new Set(EXTRA_HOSTING)
 for (let line of priv.split(/\r?\n/)) {
   line = line.trim().toLowerCase()
-  // amazonaws.com alone covers its ~560 regional entries.
-  if (!line || line.startsWith('//') || line.startsWith('!') || line.endsWith('.amazonaws.com')) continue
-  hosting.add(line.startsWith('*.') ? line.slice(2) : line)
+  if (!line || line.startsWith('//') || line.startsWith('!')) continue
+  hosting.add(line) // '*.x' kept as written
 }
 
 const normal = [], wildcard = [], exception = []
@@ -99,7 +118,8 @@ export function registrableParts(host: string): HostParts {
   // A hosting suffix is longer than the public suffix it sits on, so it wins.
   let hosted = false
   for (let i = 0; i < labels.length - suffixLen; i++) {
-    if (HOSTING.has(labels.slice(i).join('.'))) {
+    // '*.x' (one free label, e.g. an AWS region) is as long as the name it stands for.
+    if (HOSTING.has(labels.slice(i).join('.')) || HOSTING.has('*.' + labels.slice(i + 1).join('.'))) {
       suffixLen = labels.length - i
       hosted = true
       break

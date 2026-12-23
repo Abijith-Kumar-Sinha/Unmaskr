@@ -11,6 +11,7 @@ import {
   VERIFIED_SUFFIXES,
   DOT_BRAND_TLDS,
   INFRA,
+  TENANT_HOSTS,
   SUSPICIOUS_TLDS,
   COMMON_TLDS,
   LURE_WORDS,
@@ -165,18 +166,20 @@ const MAJOR_CC = new Set([
 // Suffixes a global brand really registers under: a bare TLD (google.de) or the
 // ordinary commercial second level (google.co.uk, amazon.com.au). NOT every public
 // suffix: google.sn.cn and facebook.id.vn were live phishing that v0.4 called
-// official, because .cn and .vn are big markets (RT-27).
+// official, because .cn and .vn are big markets (RT-27). Rented look-alikes of these
+// (com.de, co.nl, com.se) are in the hosting list and are refused before this test.
 const ORDINARY_SUFFIX = /^(?:[a-z]+|(?:com?|net|ne|org|or)\.[a-z]{2})$/
 
 // ownsName: a global brand holds its exact name on mainstream TLDs. Match the
 // RAW label (not its skeleton) so a confusable look-alike is never official.
 // `strict` = only major-market ccTLDs (used for trust decisions).
 function ownsHere(b: Brand, registrable: string, sld: string, lastLabel: string, strict: boolean): boolean {
+  if (!b.ownsName || sld !== b.core) return false
   const suffix = registrable.slice(sld.length + 1)
   // github.io names are GitHub accounts, and global brands hold theirs
   // (google.github.io). Never used for trust decisions.
-  if (!strict && suffix === 'github.io') return b.ownsName === true && sld === b.core
-  return b.ownsName === true && sld === b.core && mainstreamTld(lastLabel) && ORDINARY_SUFFIX.test(suffix) &&
+  if (registrableParts(registrable).hosted) return !strict && suffix === 'github.io'
+  return mainstreamTld(lastLabel) && ORDINARY_SUFFIX.test(suffix) &&
     (!strict || COMMON_TLDS.has(lastLabel) || MAJOR_CC.has(lastLabel))
 }
 
@@ -241,11 +244,14 @@ const skel = (s: string) => (ABLATE.noSkeleton ? s.normalize('NFC').toLowerCase(
 // must start a word, or follow bait or digits: 'applemusic' and 'loginbooking2' yes,
 // 'purchase', 'pineapple' and 'golfbooking' no.
 function standsAlone(b: Brand, label: string): boolean {
-  if (b.notIn?.some((w) => label.includes(w))) return false
+  // Remove the innocent words first, so they cannot be used as a shield
+  // (pineapple-appleid-apple.com still contains the brand).
+  for (const w of b.notIn ?? []) label = label.split(w).join('#')
+  if (!label.includes(b.core)) return false
   if (!b.generic && !b.common && b.core.length > 4) return true
   for (let i = label.indexOf(b.core); i >= 0; i = label.indexOf(b.core, i + 1)) {
     const before = label.slice(0, i)
-    if (/(?:^|[-_\d])$/.test(before) || EDGE.some((w) => before.endsWith(w) && (w.length > 3 || before === w))) return true
+    if (/(?:^|[-_\d#])$/.test(before) || EDGE.some((w) => before.endsWith(w) && (w.length > 3 || before === w))) return true
   }
   return false
 }
@@ -407,7 +413,7 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
     }
   }
 
-  if (!homoglyphUsed && !userinfo && (INFRA.some((d) => host === d || host.endsWith('.' + d)) || /(?:^|[.-])msedge\.net$/.test(host))) {
+  if (!homoglyphUsed && !userinfo && INFRA.some((d) => host === d || host.endsWith('.' + d))) {
     return {
       input, host, registrable, sld, tld, skeleton: skel(host),
       level: 'safe', score: 0, brand: null, similarity: 1, distance: 0, trace: [], homoglyphs: [], ops,
@@ -567,14 +573,17 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
   }
 
   // ── Brand only in a sub-domain (the real target sits in the sub-domain) ──
-  // On a popular site that is not a hosting service, a brand-named sub-domain is a
-  // customer account (amazon.coupahost.com, yesbank.my.salesforce.com): only the site's
-  // owner can create it, so it needs a bait word as well.
+  // Business services give each customer company a sub-domain (amazon.coupahost.com,
+  // yesbank.my.salesforce.com); on those it takes a bait word as well.
   const subWords = subdomains.flatMap((x) => skel(x).split(/[-_]+/))
+  const subBait = lure.length > 0 || tldSuspicious
   const subBrand = allBrands.find((b) => b.core.length >= 4 && (subWords.includes(b.core)
-    ? !b.generic || lure.length > 0 || tldSuspicious
-    : b.core.length >= 6 && !b.generic && !b.common && subWords.some((w) => w.length <= 30 && w.includes(b.core) && !b.notIn?.some((x) => w.includes(x)))))
-  if (subBrand && !officialByDomain && (!wellKnown || lure.length > 0)) {
+    ? !b.generic || subBait
+    // Very long machine names (DNS noise) are skipped unless they carry bait.
+    // On a popular site that is not a hosting service, only a whole word counts
+    // (amazonses.indeed.com is Indeed's own machine).
+    : b.core.length >= 6 && !b.generic && (!(b.common || wellKnown) || lure.length > 0) && subWords.some((w) => (w.length <= 30 || subBait) && standsAlone(b, w))))
+  if (subBrand && !officialByDomain && (!TENANT_HOSTS.has(registrable) || lure.length > 0)) {
     impersonated = impersonated ?? subBrand
     add('Brand in a sub-domain', `'${subBrand.core}' (${subBrand.name}) appears as a sub-domain, but the real owner is '${registrable}'.`, 0.3)
   }

@@ -248,8 +248,15 @@ export const DOT_BRAND_TLDS: Record<string, string> = {
 // name belong here: trafficmanager.net, cloudapp.azure.com, fastly.net, translate.goog
 // and ampproject.org all let anyone put a page up, so they are judged normally.
 export const INFRA = ['akadns.net', 'edgesuite.net', 'edgekey.net', 'akamaized.net', 'akamai.net', 'akamaiedge.net', 'akahost.net',
-  'azure.net', 'msedge.net', 'mcas.ms', 'aaplimg.com', 'cdn.cloudflare.net', 'cngslb.com',
+  'azure.net', 'msedge.net', // its numbered siblings are separate domains, so each is listed: anyone could buy 'x-msedge.net'
+  'a-dc-msedge.net', 'a-msedge.net', 'arc-dc-msedge.net', 'arc-msedge.net', 'arm-dc-msedge.net', 'arm-msedge.net', 'au-msedge.net', 'ax-dc-msedge.net', 'ax-msedge.net', 'b-dc-msedge.net', 'b-msedge.net', 'bx-dc-msedge.net', 'bx-msedge.net', 'c-dc-msedge.net', 'c-msedge.net', 'cn-msedge.net', 'dc-msedge.net', 'dual-s-dc-msedge.net', 'dual-s-msedge.net', 'e-dc-msedge.net', 'e-msedge.net', 'ea-msedge.net', 'ev2-dc-msedge.net', 'ev2-msedge.net', 'exo-dc-msedge.net', 'exo-msedge.net', 'f-msedge.net', 'fb-t-msedge.net', 'fbs1-t-msedge.net', 'fbs2-t-msedge.net', 'fdv2-t-msedge.net', 'k-dc-msedge.net', 'k-msedge.net', 'l-dc-msedge.net', 'l-msedge.net', 'ln-dc-msedge.net', 'ln-msedge.net', 'm1-msedge.net', 'mcr-dc-msedge.net', 'mcr-msedge.net', 'o-dc-msedge.net', 'o-msedge.net', 'p-dc-msedge.net', 'p-msedge.net', 'q-msedge.net', 'q-t-msedge.net', 's-dc-msedge.net', 's-msedge.net', 'spo-dc-msedge.net', 'spo-msedge.net', 'spov-dc-msedge.net', 'spov-msedge.net', 't-msedge.net', 't-s1-msedge.net', 't-s2-msedge.net', 'teams-dc-msedge.net', 'teams-msedge.net', 'wac-dc-msedge.net', 'wac-msedge.net', 'ztna1p-fallback-msedge.net', 'ztna1p-msedge.net', 'ztna3p-fallback-msedge.net', 'ztna3p-msedge.net',
+  'mcas.ms', 'aaplimg.com', 'cdn.cloudflare.net', 'cngslb.com',
   'cdngslb.com', 'alikunlun.com', 'awsdns.com', 'omtrdc.net', 'ntp.org']
+
+// Business services where a customer company gets its own sub-domain through a sales
+// contract, not a free sign-up form.
+export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'force.com', 'qualtrics.com', 'goskope.com', 'securly.com',
+  'onelink.me', 'okta.com', 'service-now.com', 'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
 
 // TLDs commonly abused for throwaway phishing domains.
 export const SUSPICIOUS_TLDS = new Set([

@@ -1,4 +1,4 @@
-import { analyze, officialBrandOf, oauthRedirectTarget } from '../src/algorithms/scoring'
+import { analyze, officialBrandOf, oauthRedirectTarget, parseHost } from '../src/algorithms/scoring'
 import { predictML } from '../src/algorithms/mlScore'
 
 const cases = [
@@ -110,6 +110,17 @@ for (const d of ['paypal-login.vercel.app', 'faceb00k.github.io', 'netflix.web.a
 for (const d of ['vercel.app', 'github.io', 'my-portfolio.vercel.app', 'applepie.github.io']) expect(d, 'safe', 'v0.5 ordinary free-hosting site')
 if (analyze('paypal-login.vercel.app', [], new Set(['someone-else.vercel.app'])).level === 'safe') throw new Error('v0.5: allowlisting one page must not clear the whole host')
 if (analyze('paypal-login.vercel.app', [], new Set(['paypal-login.vercel.app'])).level !== 'safe') throw new Error('v0.5: reported page must be cleared')
+// Findings of the v0.5 commit review.
+for (const d of ['paypal.com.de', 'paypal.co.nl', 'paypal.com.se']) { expect(d, 'flag', 'RT-29 rented second level'); if (officialBrandOf(d)) throw new Error('RT-29: ' + d) }
+expect('paypal.com.evil-msedge.net', 'flag', 'RT-30 a bought -msedge.net name is not infrastructure')
+expect('login.paypal' + 'x'.repeat(40) + '.some-site.com', 'flag', 'RT-31 padding must not hide the brand')
+expect('icloud-verify.some-site.com', 'flag', 'RT-31 common brand with bait in a sub-domain')
+expect('pineapple-apple-login.com', 'flag', 'RT-31 an innocent word is not a shield')
+{
+  const a = parseHost('one.s3.amazonaws.com').registrable, b = parseHost('two.s3.amazonaws.com').registrable, c = parseHost('x.s3.us-east-2.amazonaws.com').registrable
+  if (a === b || c !== 'x.s3.us-east-2.amazonaws.com') throw new Error('RT-32: each bucket is its own site')
+  if (parseHost('ec2-1-2.eu-west-2.compute.amazonaws.com').registrable !== 'ec2-1-2.eu-west-2.compute.amazonaws.com') throw new Error('RT-32: wildcard hosting rule')
+}
 // A misspelt brand as one word of the name.
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
 // Ordinary words and names that only look close.
