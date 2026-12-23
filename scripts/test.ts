@@ -132,7 +132,8 @@ for (const d of ['www.paypa1-login.ewp.live', 'a.faceb00k.ewp.live', 'a.sbi-logi
 }
 expect('paypal.paypal-login.ewp.live', 'dangerous', 'RT-37 the stricter of the two verdicts wins')
 if (predictML('faceb00k.eastus.cloudapp.azure.com').level === 'safe') throw new Error('RT-37 (ML): both boundaries')
-for (const d of ['chaserewards.com', 'chaserefund.com', 'npcilogin.com', 'g5tindia-refund.com', 'paypalmembers.com', 'twitch-login.com', 'walmart-refund.xyz', 'openai.com.account-check.xyz'])
+for (const d of ['chaserewards.com', 'chaserefund.com', 'npcilogin.com', 'g5tindia-refund.com', 'paypalmembers.com', 'twitch-login.com', 'walmart-refund.xyz', 'openai.com.account-check.xyz',
+  'purchase-chaserewards.com', 'npcil-npcilogin.com', 'chaserewards.some-site.com', 'playstation-paypal.com', 'epicgames-hdfcbank.com'])
   expect(d, 'flag', 'RT-38 exemptions must not shield bait')
 for (const d of ['chaser.com.au', 'npcil.co.in', 'switch.org', 'twitchcon.net', 'santanderconsumer.it']) expect(d, 'safe', 'RT-38 ordinary or brand-owned name')
 // A misspelt brand as one word of the name.

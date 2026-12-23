@@ -241,13 +241,19 @@ const skel = (s: string) => (ABLATE.noSkeleton ? s.normalize('NFC').toLowerCase(
 
 const atWordStart = (before: string) => /(?:^|[-_\d#])$/.test(before) || EDGE.some((w) => before.endsWith(w) && (w.length > 3 || before === w))
 
+// Any occurrence of the name at a word start with bait right behind it.
+function nameThenBait(b: Brand, label: string): boolean {
+  for (let i = label.indexOf(b.core); i >= 0; i = label.indexOf(b.core, i + 1))
+    if (atWordStart(label.slice(0, i)) && LURE_WORDS.some((w) => label.startsWith(w, i + b.core.length))) return true
+  return false
+}
+
 // Is the brand really there as a name? Ordinary-word and very short names (booking, apple, ebay)
 // must start a word, or follow bait or digits: 'applemusic' and 'loginbooking2' yes,
 // 'purchase', 'pineapple' and 'golfbooking' no.
 function standsAlone(b: Brand, label: string): boolean {
   // Bait right behind the name settles it: 'chaserewards' is chase + rewards, not 'chaser'.
-  const at = label.indexOf(b.core)
-  if (at >= 0 && atWordStart(label.slice(0, at)) && LURE_WORDS.some((w) => label.startsWith(w, at + b.core.length))) return true
+  if (nameThenBait(b, label)) return true
   // Remove the innocent words first, so they cannot be used as a shield
   // (pineapple-appleid-apple.com still contains the brand).
   for (const w of b.notIn ?? []) label = label.split(w).join('#')
@@ -509,8 +515,10 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       add('Brand name on a non-official domain', `Uses '${exactCoreBrand.core}' but the domain ${registrable} is not the official ${exactCoreBrand.domain}.`, w)
     }
   } else if (subMatches.length) {
-    const longest = subMatches.reduce((a, b) => (b.pattern.length > a.pattern.length ? b : a))
-    const b = substrBrands.find((x) => x.core === longest.pattern)
+    // Several brands in one name (playstation-paypal.com): judge the strictest, then the longest.
+    const found = new Set(subMatches.map((m) => m.pattern))
+    const b = substrBrands.filter((x) => found.has(x.core))
+      .sort((x, y) => +standsAlone(y, sldSkel) - +standsAlone(x, sldSkel) || +!!x.generic - +!!y.generic || y.core.length - x.core.length)[0]
     // A brand embedded in a *longer* label is only an attack when corroborated by
     // a lure word, a throwaway TLD, or a homoglyph — benign brand-owned products
     // and infrastructure embed the name too (amazonvideo.com, googleblog.com).
@@ -593,12 +601,12 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // yesbank.my.salesforce.com); on those it takes a bait word as well.
   const subWords = subdomains.flatMap((x) => skel(x).split(/[-_]+/))
   const subBait = lure.length > 0 || tldSuspicious
-  const subBrand = allBrands.find((b) => b.core.length >= 4 && (subWords.includes(b.core)
+  const subBrand = allBrands.find((b) => b.core.length >= 4 && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
     ? !b.generic || subBait
     // Very long machine names (DNS noise) are skipped unless they carry bait.
     // On a popular site that is not a hosting service, only a whole word counts
     // (amazonses.indeed.com is Indeed's own machine).
-    : b.core.length >= 6 && !b.generic && (!(b.common || wellKnown) || lure.length > 0) && subWords.some((w) => (w.length <= 30 || subBait) && standsAlone(b, w))))
+    : b.core.length >= 6 && !b.generic && (!(b.common || wellKnown) || lure.length > 0) && subWords.some((w) => (w.length <= 30 || subBait) && standsAlone(b, w)))))
   if (subBrand && !officialByDomain && (!TENANT_HOSTS.has(registrable) || lure.length > 0)) {
     impersonated = impersonated ?? subBrand
     add('Brand in a sub-domain', `'${subBrand.core}' (${subBrand.name}) appears as a sub-domain, but the real owner is '${registrable}'.`, 0.3)
