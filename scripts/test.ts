@@ -130,6 +130,8 @@ for (const d of ['www.paypa1-login.ewp.live', 'a.faceb00k.ewp.live', 'a.sbi-logi
   if (analyze(d).registrable !== d) throw new Error('RT-36: site identity must stay exact: ' + d)
   if (analyze(d, [], new Set([d])).level !== 'safe') throw new Error('RT-36: a reported page must be cleared: ' + d)
 }
+expect('paypal.paypal-login.ewp.live', 'dangerous', 'RT-37 the stricter of the two verdicts wins')
+if (predictML('faceb00k.eastus.cloudapp.azure.com').level === 'safe') throw new Error('RT-37 (ML): both boundaries')
 // A misspelt brand as one word of the name.
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
 // Ordinary words and names that only look close.

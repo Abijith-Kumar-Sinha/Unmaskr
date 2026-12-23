@@ -48,8 +48,8 @@ export interface FeatureVector {
   values: number[]
 }
 
-export function extractFeatures(input: string): FeatureVector {
-  const { sld, subdomains, lastLabel, hosted } = parseHost(input, true)
+export function extractFeatures(input: string, noWild = false): FeatureVector {
+  const { sld, subdomains, lastLabel, hosted } = parseHost(input, noWild)
   const sldSkel = skeleton(sld)
 
   // Nearest brand by weighted edit distance + how the cheapest edit happened.

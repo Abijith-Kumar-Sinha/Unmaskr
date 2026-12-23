@@ -29,7 +29,14 @@ export interface MLVerdict {
 const VOUCHED = new Set(['Official domain', 'Brand name on a country domain', 'Verified bank domain', 'Delivery network', 'Well-known site'])
 
 export function predictML(input: string): MLVerdict {
-  const { names, values } = extractFeatures(input)
+  const v = predict(input, false)
+  if (!parseHost(input).wild) return v
+  const w = predict(input, true) // both site boundaries, as in analyze()
+  return w.probability > v.probability ? w : v
+}
+
+function predict(input: string, noWild: boolean): MLVerdict {
+  const { names, values } = extractFeatures(input, noWild)
   const contributions: MLContribution[] = values.map((v, j) => {
     const std = MODEL.std[j] || 1
     return { feature: names[j], value: v, contribution: MODEL.weights[j] * ((v - MODEL.mean[j]) / std) }

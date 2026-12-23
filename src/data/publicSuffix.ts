@@ -7823,6 +7823,7 @@ const HOSTING = new Set<string>([
   "cloud66.ws",
   "cloudaccess.host",
   "cloudaccess.net",
+  "cloudapp.azure.com",
   "cloudapp.net",
   "cloudbeesusercontent.io",
   "cloudera.site",

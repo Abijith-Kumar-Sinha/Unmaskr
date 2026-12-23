@@ -311,9 +311,9 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
   // (www.paypa1-login.ewp.live), so judge the address with that label as the name too and
   // keep the stricter verdict. The site identity (allowlist key) stays the exact one.
   const { wild, registrable } = parseHost(input)
-  if (!wild || v.level !== 'safe' || allow?.has(registrable)) return v
+  if (!wild || v.level === 'dangerous' || allow?.has(registrable)) return v
   const w = judge(input, extraBrands, undefined, true)
-  return w.level === 'safe' ? v : { ...w, registrable: v.registrable }
+  return w.score > v.score && w.level !== 'safe' ? { ...w, registrable: v.registrable } : v
 }
 
 function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefined, noWild: boolean): Verdict {

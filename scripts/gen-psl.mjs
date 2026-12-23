@@ -51,11 +51,12 @@ const hosting = new Set(EXTRA_HOSTING)
 for (let line of priv.split(/\r?\n/)) {
   line = line.trim().toLowerCase()
   if (!line || line.startsWith('//') || line.startsWith('!')) continue
-  // '*.x' is kept as written, so every customer stays separate. x itself is added too, for
+  // '*.x' is kept as written, so every customer stays separate. x itself is added below, for
   // names one label short (paypal-login.ewp.live).
   hosting.add(line)
-  if (line.startsWith('*.')) hosting.add(line.slice(2))
 }
+
+for (const h of [...hosting]) if (h.startsWith('*.')) hosting.add(h.slice(2))
 
 const normal = [], wildcard = [], exception = []
 for (let line of icann.split(/\r?\n/)) {
