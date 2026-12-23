@@ -51,9 +51,10 @@ const hosting = new Set(EXTRA_HOSTING)
 for (let line of priv.split(/\r?\n/)) {
   line = line.trim().toLowerCase()
   if (!line || line.startsWith('//') || line.startsWith('!')) continue
-  // '*.x' keeps its free label only where that label is a cloud region nobody can choose.
-  // Elsewhere (*.ewp.live) an attacker picks it, so it must stay visible to the brand checks.
-  hosting.add(line.startsWith('*.') && !line.endsWith('.amazonaws.com') ? line.slice(2) : line)
+  // '*.x' is kept as written, so every customer stays separate. x itself is added too, for
+  // names one label short (paypal-login.ewp.live).
+  hosting.add(line)
+  if (line.startsWith('*.')) hosting.add(line.slice(2))
 }
 
 const normal = [], wildcard = [], exception = []
@@ -119,9 +120,11 @@ export function registrableParts(host: string): HostParts {
 
   // A hosting suffix is longer than the public suffix it sits on, so it wins.
   let hosted = false
+  let free = '' // the label a '*' stood for: often a region, but on some hosts anyone picks it
   for (let i = 0; i < labels.length - suffixLen; i++) {
-    // '*.x' (one free label, e.g. an AWS region) is as long as the name it stands for.
-    if (HOSTING.has(labels.slice(i).join('.')) || (i > 0 && HOSTING.has('*.' + labels.slice(i + 1).join('.')))) {
+    const wild = i > 0 && HOSTING.has('*.' + labels.slice(i + 1).join('.'))
+    if (wild || HOSTING.has(labels.slice(i).join('.'))) {
+      if (wild) free = labels[i]
       suffixLen = labels.length - i
       hosted = true
       break
@@ -132,7 +135,8 @@ export function registrableParts(host: string): HostParts {
   const suffix = labels.slice(labels.length - suffixLen)
   const rest = labels.slice(0, labels.length - suffixLen)
   const sld = rest.length ? rest[rest.length - 1] : ''
-  const subdomains = rest.slice(0, -1)
+  // The free label is listed with the sub-domains so the brand checks always see it.
+  const subdomains = free ? [free, ...rest.slice(0, -1)] : rest.slice(0, -1)
   return {
     sld,
     suffix: suffix.join('.'),

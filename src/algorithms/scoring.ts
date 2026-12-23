@@ -282,6 +282,9 @@ function differentWord(b: Brand, word: string, dist: number, disguised: boolean)
   return stem !== null && !disguised && !word.includes(stem[1] ?? stem[2])
 }
 
+// Edits that look or feel like the original: a digit for a letter, a neighbouring key, a swap.
+const isDisguise = (trace: EditOp[]) => trace.some((o) => o.kind === 'visual' || o.kind === 'keyboard' || o.type === 'transpose')
+
 function misspeltWord(label: string, tokens: string[], corroborated: boolean, brands: Brand[]) {
   const words = new Set([...tokens, stripEdges(label)])
   words.delete(label)
@@ -292,8 +295,9 @@ function misspeltWord(label: string, tokens: string[], corroborated: boolean, br
     for (const b of brands) {
       if (b.core.length < 5 || b.generic || w === b.core || similarity(Math.abs(w.length - b.core.length), w, b.core) <= bestSim) continue
       const sim = similarity(editDistanceOnly(w, b.core), w, b.core)
-      if (sim < 0.8 || sim <= bestSim || differentWord(b, w, editDistanceOnly(w, b.core), false)) continue
-      const { trace } = weightedEditDistance(w, b.core)
+      if (sim < 0.8 || sim <= bestSim) continue
+      const { trace, distance } = weightedEditDistance(w, b.core)
+      if (differentWord(b, w, distance, isDisguise(trace))) continue
       const visual = trace.every((o) => o.type === 'match' || (o.kind === 'visual' && /\d/.test(o.a ?? '')))
       if (visual || (corroborated && b.core.length >= 6)) { best = { brand: b, word: w, visual }; bestSim = sim }
     }
@@ -506,8 +510,9 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
     const rest = b ? sldSkel.replace(b.core, '|') : ''
     const bait = LURE_WORDS.some((w) => rest.includes(w) || subdomains.some((x) => skel(x).includes(w)))
     // Cheap hosting or a cheap ending is not enough for a name that sits inside
-    // ordinary words (applepie.github.io); bait or digits are.
-    const cheap = tldSuspicious && (!b?.common || /[\d-]/.test(rest))
+    // ordinary words (applepie.github.io); bait or digits are. A payment or bank name at the
+    // front (gpayindia.xyz) is no ordinary word.
+    const cheap = tldSuspicious && (!b?.common || /[\d-]/.test(rest) || (STRICT_COMBO.has(b.category) && rest.startsWith('|')))
     const corroborated = ABLATE.noCorroboration || bait || cheap || homoglyphUsed || typoClose
     // Combosquat (RT-05): a protected brand as a whole hyphen-separated word
     // (hdfcbank-netbanking.com, google-cards.com) is a warning even with no lure
@@ -546,7 +551,7 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
     // Brands that are ordinary words need corroboration. (Experiment, off: also
     // demand a disguise-type edit for short names; it cost 5.4 points of recall
     // on registered lookalikes to remove 14 held-out false alarms.)
-    const disguised = rr.trace.some((o) => o.kind === 'visual' || o.kind === 'keyboard' || o.type === 'transpose')
+    const disguised = isDisguise(rr.trace)
     const corroboratedNear = lure.length > 0 || tldSuspicious || homoglyphUsed
     const doubled = rr.trace.some((o, i) => o.type === 'del' && (o.a === rr.trace[i - 1]?.a || o.a === rr.trace[i + 1]?.a))
     const shortOk = corroboratedNear || (disguised && (nearest.core.length > 4 || visual || swapped)) || doubled || (!nearest.nearWord && nearest.core.length > 4 && (!ABLATE.shortCoreRule || nearest.core.length > 5))
