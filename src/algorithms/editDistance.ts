@@ -1,4 +1,4 @@
-import { subCost, subKind } from './confusables'
+import { subCost, subKind, NORMAL_COST } from './confusables'
 import { ABLATE } from './ablation'
 
 // Weighted Damerau–Levenshtein edit distance via dynamic programming.
@@ -98,6 +98,44 @@ export function weightedEditDistance(a: string, b: string): EditResult {
   trace.reverse()
 
   return { distance: dp[n][m], ops: opCount, trace }
+}
+
+// Substitution costs for ASCII pairs, tabulated once (the hot loop below runs for
+// every brand on every address and link).
+const ASCII = 128
+let costs: Float64Array | null = null
+function costTable(): Float64Array {
+  if (costs) return costs
+  costs = new Float64Array(ASCII * ASCII)
+  for (let a = 0; a < ASCII; a++) for (let b = 0; b < ASCII; b++) costs[a * ASCII + b] = subCost(String.fromCharCode(a), String.fromCharCode(b))
+  return costs
+}
+let rows = [new Float64Array(80), new Float64Array(80), new Float64Array(80)]
+
+/** The same distance as weightedEditDistance, without the trace: three rolling
+ *  rows instead of the full table. Used to rank brands; the trace is only built
+ *  for the one that is shown. */
+export function editDistanceOnly(a: string, b: string): number {
+  if (ABLATE.uniformCosts || ABLATE.noTranspose) return weightedEditDistance(a, b).distance
+  const n = a.length, m = b.length, cost = costTable()
+  if (m + 1 > rows[0].length) rows = rows.map(() => new Float64Array(m + 1))
+  let [prev2, prev, cur] = rows
+  for (let j = 0; j <= m; j++) prev[j] = j * INDEL_COST
+  for (let i = 1; i <= n; i++) {
+    const ca = a.charCodeAt(i - 1), pa = i > 1 ? a.charCodeAt(i - 2) : -1
+    cur[0] = i * INDEL_COST
+    for (let j = 1; j <= m; j++) {
+      const cb = b.charCodeAt(j - 1)
+      const c = ca === cb ? 0 : ca < ASCII && cb < ASCII ? cost[ca * ASCII + cb] : NORMAL_COST
+      let v = prev[j - 1] + c
+      if (prev[j] + INDEL_COST < v) v = prev[j] + INDEL_COST
+      if (cur[j - 1] + INDEL_COST < v) v = cur[j - 1] + INDEL_COST
+      if (j > 1 && pa === cb && ca === b.charCodeAt(j - 2) && prev2[j - 2] + TRANSPOSE_COST < v) v = prev2[j - 2] + TRANSPOSE_COST
+      cur[j] = v
+    }
+    const t = prev2; prev2 = prev; prev = cur; cur = t
+  }
+  return prev[m]
 }
 
 /**

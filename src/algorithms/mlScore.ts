@@ -9,7 +9,7 @@
 import type { Level } from './scoring'
 import { extractFeatures } from './features'
 import { MODEL } from '../data/modelWeights'
-import { parseHost } from './scoring'
+import { analyze, parseHost } from './scoring'
 import { skeleton } from './confusables'
 import { BRANDS } from '../data/brands'
 
@@ -25,6 +25,8 @@ export interface MLVerdict {
   level: Level
   contributions: MLContribution[] // sorted by |contribution|, descending
 }
+
+const VOUCHED = new Set(['Official domain', 'Brand name on a country domain', 'Verified bank domain', 'Delivery network', 'Well-known site'])
 
 export function predictML(input: string): MLVerdict {
   const { names, values } = extractFeatures(input)
@@ -53,5 +55,11 @@ export function predictML(input: string): MLVerdict {
   const probability = 1 / (1 + Math.exp(-(MODEL.plattA * logit + MODEL.plattB)))
   const level: Level =
     probability >= MODEL.blockThreshold ? 'dangerous' : probability >= MODEL.warnThreshold ? 'suspicious' : 'safe'
+  // A host the engine can positively vouch for (the brand's own, a verified bank
+  // registry, a top-100k site) is not overruled by the model.
+  if (level !== 'safe') {
+    const v = analyze(input)
+    if (v.level === 'safe' && VOUCHED.has(v.signals[0].label)) return { host: input, probability: 0, level: 'safe', contributions }
+  }
   return { host: input, probability, level, contributions }
 }

@@ -13,6 +13,10 @@ export const ABLATE = {
   noGluedStrict: false, // regulated brand glued to a word (onlinehdfcbank.com) needs corroboration again
   noPopularityGate: false, // name-similarity checks also run on top-100k sites
   shortCoreRule: false, // experiment: short names need a disguise-type edit or corroboration
+  noHosting: false, // free hosts (vercel.app, github.io) are not corroborating evidence
+  noTokenFuzzy: false, // typos are only looked for in the whole label, not in its words
+  noGluedGlobal: false, // a global brand glued to a neutral word (amazon699.net) needs corroboration
+  noEstablished: false, // ignore the list of long-standing companion sites (src/data/established.ts)
   comboStrictOnly: false, // brand-as-a-word warns only for banks / payments / government (v0.3 rule)
 }
 export type AblationKey = keyof typeof ABLATE

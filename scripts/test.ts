@@ -97,4 +97,21 @@ expect('hsbc.cc', 'flag', 'bank name on an obscure TLD')
 // The ML path must not miss the userinfo trick either (paper eval found 0 %).
 if (predictML('https://hdfcbank.com@secure-check.xyz/login').level !== 'dangerous') throw new Error('ML: userinfo trick not blocked')
 if (predictML('paypal.com').level !== 'safe') throw new Error('ML: official domain flagged')
+// v0.5. RT-27: a big market's ODD public suffixes are open to anyone.
+for (const d of ['accounts.google.sn.cn', 'facebook.id.vn']) {
+  expect(d, 'flag', 'RT-27 brand on an open second-level suffix')
+  if (officialBrandOf(d)) throw new Error('RT-27: must not be trusted: ' + d)
+  if (predictML(d).level === 'safe') throw new Error('RT-27 (ML): ' + d)
+}
+for (const d of ['google.co.uk', 'amazon.com.au', 'google.github.io', 'www.apple.com.edgekey.net']) expect(d, 'safe', 'v0.5 brand-owned')
+if (officialBrandOf('google.github.io')) throw new Error('v0.5: a free host never makes a page official')
+// Free hosting: every customer is a separate site.
+for (const d of ['paypal-login.vercel.app', 'faceb00k.github.io', 'netflix.web.app', 'paypal.trafficmanager.net', 'appleid-login.s3.amazonaws.com']) expect(d, 'flag', 'v0.5 brand on free hosting')
+for (const d of ['vercel.app', 'github.io', 'my-portfolio.vercel.app', 'applepie.github.io']) expect(d, 'safe', 'v0.5 ordinary free-hosting site')
+if (analyze('paypal-login.vercel.app', [], new Set(['someone-else.vercel.app'])).level === 'safe') throw new Error('v0.5: allowlisting one page must not clear the whole host')
+if (analyze('paypal-login.vercel.app', [], new Set(['paypal-login.vercel.app'])).level !== 'safe') throw new Error('v0.5: reported page must be cleared')
+// A misspelt brand as one word of the name.
+for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
+// Ordinary words and names that only look close.
+for (const d of ['pineapple.com', 'cloud.kg', 'revolutionrace.nl', 'golfbooking.net', 'purchase.org', 'telegraf.al', 'amazonialodge.com', 'capitalonetravel.com', 'xn--e1aybc.xn--p1acf']) expect(d, 'safe', 'v0.5 ordinary name')
 console.log('red-team regressions: all OK')

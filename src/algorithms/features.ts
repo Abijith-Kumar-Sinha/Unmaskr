@@ -8,10 +8,10 @@
 // how to weight them instead of the hand-picked constants.
 
 import { skeleton } from './confusables'
-import { weightedEditDistance, similarity } from './editDistance'
+import { weightedEditDistance, editDistanceOnly, similarity } from './editDistance'
 import { findPatterns } from './horspool'
 import { improbability } from './ngram'
-import { parseHost, letterScriptsOf } from './scoring'
+import { parseHost, letterScriptsOf, isBrandOwned } from './scoring'
 import { BRANDS, SUSPICIOUS_TLDS, LURE_WORDS } from '../data/brands'
 
 // Stable feature order shared by the trainer and the inference path.
@@ -49,22 +49,20 @@ export interface FeatureVector {
 }
 
 export function extractFeatures(input: string): FeatureVector {
-  const { sld, subdomains, lastLabel, registrable } = parseHost(input)
+  const { sld, subdomains, lastLabel, hosted } = parseHost(input)
   const sldSkel = skeleton(sld)
 
   // Nearest brand by weighted edit distance + how the cheapest edit happened.
   let bestSim = 0
-  let nearestVisual = 0
-  let nearestTranspose = 0
+  let nearest = ''
   for (const b of cores) {
-    const r = weightedEditDistance(sldSkel, b.core)
-    const sim = similarity(r.distance, sldSkel, b.core)
-    if (sim > bestSim) {
-      bestSim = sim
-      nearestVisual = r.trace.some((o) => o.kind === 'visual') ? 1 : 0
-      nearestTranspose = r.trace.some((o) => o.type === 'transpose') ? 1 : 0
-    }
+    if (similarity(Math.abs(sldSkel.length - b.core.length), sldSkel, b.core) <= bestSim) continue
+    const sim = similarity(editDistanceOnly(sldSkel, b.core), sldSkel, b.core)
+    if (sim > bestSim) { bestSim = sim; nearest = b.core }
   }
+  const trace = nearest ? weightedEditDistance(sldSkel, nearest).trace : []
+  const nearestVisual = trace.some((o) => o.kind === 'visual') ? 1 : 0
+  const nearestTranspose = trace.some((o) => o.type === 'transpose') ? 1 : 0
 
   // Script / homoglyph analysis (UTS #39), mirroring scoring.ts.
   const scripts = letterScriptsOf(sld)
@@ -81,19 +79,12 @@ export function extractFeatures(input: string): FeatureVector {
   const subMatches = findPatterns(sldSkel, cores.map((b) => b.core))
   const embedded = subMatches.some((m) => m.pattern !== sld && m.pattern.length >= 4) ? 1 : 0
   const subBrand = cores.some((b) => subdomains.some((s) => skeleton(s).includes(b.core))) ? 1 : 0
-  const tldSuspicious = SUSPICIOUS_TLDS.has(lastLabel) ? 1 : 0
+  const tldSuspicious = SUSPICIOUS_TLDS.has(lastLabel) || hosted ? 1 : 0
   const lureCount = LURE_WORDS.filter(
     (w) => sldSkel.includes(w) || subdomains.some((s) => skeleton(s).includes(w)),
   ).length
 
-  const official = BRANDS.find(
-    (b) =>
-      registrable === b.domain ||
-      b.altDomains?.includes(registrable) ||
-      (b.ownsName === true && sld === b.core && !SUSPICIOUS_TLDS.has(lastLabel)),
-  )
-    ? 1
-    : 0
+  const official = isBrandOwned(input) ? 1 : 0
 
   const brandProximate = !!skelCoreBrand || subMatches.length > 0 || bestSim >= 0.85
   const confusableFold = homoglyphCount > 0

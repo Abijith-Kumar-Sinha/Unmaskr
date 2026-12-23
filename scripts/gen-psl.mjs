@@ -1,4 +1,5 @@
-// Generate src/data/publicSuffix.ts from the Public Suffix List (ICANN section).
+// Generate src/data/publicSuffix.ts from the Public Suffix List (ICANN section, plus
+// the private section and a hand list of site builders as HOSTING suffixes).
 // Run: node scripts/gen-psl.mjs   (after downloading the .dat into data-eval/raw/)
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -6,8 +7,33 @@ import { resolve } from 'node:path'
 const ROOT = resolve(import.meta.dirname, '..')
 const raw = readFileSync(resolve(ROOT, 'data-eval/raw/public_suffix_list.dat'), 'utf8')
 
-// ICANN section only (the registrable-domain standard); drop the private section.
-const icann = raw.split('// ===BEGIN PRIVATE DOMAINS===')[0]
+const [icann, priv] = raw.split('// ===BEGIN PRIVATE DOMAINS===')
+
+// Hosting suffixes: places where anyone can put a page under their own name
+// (vercel.app, github.io). Each customer is its own site, exactly as browsers treat
+// them. The list's private section, plus free hosts it lacks, seen in live phishing.
+const EXTRA_HOSTING = ['weebly.com', 'weeblysite.com', 'godaddysites.com', 'glitch.me', 'surge.sh', 'mystrikingly.com',
+  'canva.site', '000webhostapp.com', 'webador.com', 'ukit.me', 'jimdosite.com', 'site123.me', 'wordpress.com', 'forms.app',
+  'wcomhost.com', 'dweb.link', 'ipfs.dweb.link', 'cf-ipfs.com', 'ipfs.cf-ipfs.com', 'w3s.link', 'ipfs.w3s.link',
+  'nftstorage.link', 'ipfs.nftstorage.link', 'infura-ipfs.io', 'ipfs.infura-ipfs.io', 'xsph.ru', 'swtest.ru', 'plesk.page',
+  'cprapid.com', 'webcindario.com', 'tw1.ru', 'tmweb.ru', 'usrfiles.com', 'filesusr.com', 'yolasite.com', 'atwebpages.com',
+  'mybluehost.me', 'repl.co', 'runcloud.link', 'temp-site.link', 'brizy.site', 'umbler.net', 'webwave.dev', 'ubpages.com',
+  'justns.ru', 'azurewebsites.net', 'herokuapp.com', 'typedream.app', 'gitbook.io', 'trycloudflare.com', 'easywp.com',
+  'pantheonsite.io', 'square.site', 'wixsite.com', 'ewp.live', 'webspace.re', 'codeanyapp.com', 'selcdn.ru', 'fleek.co', 'ic0.app',
+  // Customer content on a brand's own domain: never "official" for that brand.
+  'amazonaws.com', 'windows.net', 'sharepoint.com', 'onmicrosoft.com', 'googleusercontent.com', 'sites.google.com', 'script.google.com',
+  // Blogger's country copies (blogspot.com itself is in the list).
+  ...['ae', 'al', 'am', 'ba', 'be', 'bg', 'ca', 'cat', 'ch', 'cl', 'co.at', 'co.id', 'co.il', 'co.ke', 'co.nz', 'co.uk', 'co.za', 'com', 'com.ar',
+    'com.au', 'com.br', 'com.by', 'com.co', 'com.cy', 'com.ee', 'com.eg', 'com.es', 'com.mt', 'com.ng', 'com.tr', 'com.uy', 'cz', 'de',
+    'dk', 'fi', 'fr', 'gr', 'hk', 'hr', 'hu', 'ie', 'in', 'is', 'it', 'jp', 'kr', 'li', 'lt', 'lu', 'md', 'mk', 'mx', 'my', 'nl', 'no',
+    'pe', 'pt', 'qa', 'ro', 'rs', 'ru', 'se', 'sg', 'si', 'sk', 'sn', 'td', 'tw', 'ug', 'vn'].map((c) => 'blogspot.' + c)]
+const hosting = new Set(EXTRA_HOSTING)
+for (let line of priv.split(/\r?\n/)) {
+  line = line.trim().toLowerCase()
+  // amazonaws.com alone covers its ~560 regional entries.
+  if (!line || line.startsWith('//') || line.startsWith('!') || line.endsWith('.amazonaws.com')) continue
+  hosting.add(line.startsWith('*.') ? line.slice(2) : line)
+}
 
 const normal = [], wildcard = [], exception = []
 for (let line of icann.split(/\r?\n/)) {
@@ -22,8 +48,8 @@ for (let line of icann.split(/\r?\n/)) {
 const arr = (a) => '[\n  ' + a.sort().map((s) => JSON.stringify(s)).join(',\n  ') + ',\n]'
 
 const out = `// AUTO-GENERATED — do not edit by hand.
-// Source: Public Suffix List (ICANN section), https://publicsuffix.org/list/public_suffix_list.dat
-// Snapshot: ${new Date().toISOString().slice(0, 10)}.  Regenerate: node scripts/gen-psl.mjs
+// Source: Public Suffix List (ICANN + private sections), https://publicsuffix.org/list/public_suffix_list.dat
+// Snapshot: ${'2026-06-13'}.  Regenerate: node scripts/gen-psl.mjs
 //
 // Implements the registrable-domain algorithm (longest matching public suffix,
 // wildcard '*' and exception '!' rules) so a brand on any ccTLD (amazon.co.jp,
@@ -32,12 +58,15 @@ const out = `// AUTO-GENERATED — do not edit by hand.
 const RULES = new Set<string>(${arr(normal)})
 const WILDCARD = new Set<string>(${arr(wildcard)})
 const EXCEPTION = new Set<string>(${arr(exception)})
+// Hosting suffixes (vercel.app, github.io…): each customer name is its own site.
+const HOSTING = new Set<string>(${arr([...hosting])})
 
 export interface HostParts {
   sld: string // registrable label (e.g. 'amazon' in amazon.co.jp)
   suffix: string // public suffix (e.g. 'co.jp')
   subdomains: string[] // labels left of the registrable label
   registrable: string // sld + '.' + suffix
+  hosted: boolean // the suffix is a hosting service, open to anyone
 }
 
 /** Split a host into registrable label, public suffix, and sub-domains per the PSL. */
@@ -67,6 +96,16 @@ export function registrableParts(host: string): HostParts {
     if (suffixLen === 0) suffixLen = 1 // default rule '*': the rightmost label
   }
 
+  // A hosting suffix is longer than the public suffix it sits on, so it wins.
+  let hosted = false
+  for (let i = 0; i < labels.length - suffixLen; i++) {
+    if (HOSTING.has(labels.slice(i).join('.'))) {
+      suffixLen = labels.length - i
+      hosted = true
+      break
+    }
+  }
+
   suffixLen = Math.min(suffixLen, labels.length)
   const suffix = labels.slice(labels.length - suffixLen)
   const rest = labels.slice(0, labels.length - suffixLen)
@@ -77,9 +116,10 @@ export function registrableParts(host: string): HostParts {
     suffix: suffix.join('.'),
     subdomains,
     registrable: (sld ? sld + '.' : '') + suffix.join('.'),
+    hosted,
   }
 }
 `
 
 writeFileSync(resolve(ROOT, 'src/data/publicSuffix.ts'), out)
-console.log(`publicSuffix.ts written: ${normal.length} rules, ${wildcard.length} wildcard, ${exception.length} exception`)
+console.log(`publicSuffix.ts written: ${hosting.size} hosting, ${normal.length} rules, ${wildcard.length} wildcard, ${exception.length} exception`)
