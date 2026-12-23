@@ -2,7 +2,7 @@
 // The detection engine lives in the background service worker (one copy for the
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
-import { BRANDS, type Brand } from '../data/brands'
+import { BRANDS, VERIFIED_TENANTS, type Brand } from '../data/brands'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
 // `false` in the published store build (`build:ext:store`) so the demo hook below
@@ -405,7 +405,8 @@ const REDIRECTORS: Record<string, string[]> = {
 function unwrapRedirect(u: URL): URL {
   const keys = REDIRECTORS[u.hostname] ??
     (u.hostname.endsWith('.safelinks.protection.outlook.com') ? ['url']
-      : u.hostname.endsWith('.onelink.me') ? ['af_r', 'af_web_dp'] : null) // where an app link goes on a computer
+      : u.hostname.endsWith('.onelink.me') && VERIFIED_TENANTS.has(u.hostname) ? ['af_r', 'af_web_dp'] // where an app link goes on a computer
+        : null) // an unverified wrapper (paypal.onelink.me) is judged itself, or a harmless destination would hide it
   if (!keys) return u
   // google.com/search?q=… is a search, not a redirect: only /url (and YouTube's /redirect) forward.
   if (/(^|\.)google\.com$/.test(u.hostname) && u.pathname !== '/url') return u
