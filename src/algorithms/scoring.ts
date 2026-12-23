@@ -12,6 +12,7 @@ import {
   DOT_BRAND_TLDS,
   INFRA,
   TENANT_HOSTS,
+  VERIFIED_TENANTS,
   SUSPICIOUS_TLDS,
   COMMON_TLDS,
   LURE_WORDS,
@@ -441,13 +442,11 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     }
   }
 
-  // icicibank.onelink.me: a company's exact name on a business service. Bait, misspellings
-  // and disguised letters are still judged below.
-  if (hosted && TENANT_HOSTS.has(tld) && !subdomains.length && !lure.length && !homoglyphUsed && !userinfo && exactCoreBrand) {
+  if (!userinfo && VERIFIED_TENANTS.has(host)) {
     return {
-      input, host, registrable, sld, tld, skeleton: host,
+      input, host, registrable, sld, tld, skeleton: skel(host),
       level: 'safe', score: 0, brand: null, similarity: 1, distance: 0, trace: [], homoglyphs: [], ops,
-      signals: [{ label: 'Business service', detail: `${tld} gives each customer company its own name and only forwards you; the page it opens is checked too.`, weight: 0 }],
+      signals: [{ label: 'Business service', detail: `${host} is a known address of the real company on a shared business service.`, weight: 0 }],
     }
   }
 

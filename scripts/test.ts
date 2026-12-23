@@ -121,7 +121,7 @@ expect('pineapple-apple-login.com', 'flag', 'RT-31 an innocent word is not a shi
   if (a === b || c !== 'x.s3.us-east-2.amazonaws.com') throw new Error('RT-32: each bucket is its own site')
   if (parseHost('ec2-1-2.eu-west-2.compute.amazonaws.com').registrable !== 'ec2-1-2.eu-west-2.compute.amazonaws.com') throw new Error('RT-32: wildcard hosting rule')
 }
-for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-login.eastus.cloudapp.azure.com', 'paypal-login.qualtrics.com', 'paypal-login.onelink.me', 'paypa1.onelink.me', 'faceb00k.onelink.me', 'paypall.onelink.me', 'paypal-gifts.onelink.me', 'metamask.zendesk.com', 'paypal.app.link', 'paypal.com.secure.slack.com']) expect(d, 'flag', 'RT-33 hosting rule must not hide the chosen label')
+for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-login.eastus.cloudapp.azure.com', 'paypal-login.qualtrics.com', 'paypal-login.onelink.me', 'paypa1.onelink.me', 'faceb00k.onelink.me', 'paypall.onelink.me', 'paypal-gifts.onelink.me', 'paypal.onelink.me', 'paypal.qualtrics.com', 'paypal.slack.com', 'metamask.zendesk.com', 'paypal.app.link', 'paypal.com.secure.slack.com']) expect(d, 'flag', 'RT-33 hosting rule must not hide the chosen label')
 if (parseHost('one-abc.a.run.app').registrable === parseHost('two-abc.a.run.app').registrable) throw new Error('RT-34: two run.app services share a site')
 if (parseHost('one.nyc3.digitaloceanspaces.com').registrable === parseHost('two.nyc3.digitaloceanspaces.com').registrable) throw new Error('RT-34: two Spaces share a site')
 for (const d of ['faceb00k.nyc3.digitaloceanspaces.com', 'pn8india-login.com', 'gpayindia.xyz', 'gpayindia.vercel.app', 'gpay-cards.com']) expect(d, 'flag', 'RT-34/35 review findings')
