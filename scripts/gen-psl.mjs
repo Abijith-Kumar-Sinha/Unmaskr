@@ -93,7 +93,7 @@ export interface HostParts {
 }
 
 /** Split a host into registrable label, public suffix, and sub-domains per the PSL.
- *  `noWild`: treat the label a hosting '*' stands for as the site's name instead. */
+ *  noWild: treat the label a hosting '*' stands for as the site's name instead. */
 export function registrableParts(host: string, noWild = false): HostParts {
   const labels = host.split('.').filter(Boolean)
   let suffixLen = 0 // number of labels in the winning public suffix

@@ -10778,10 +10778,12 @@ export interface HostParts {
   subdomains: string[] // labels left of the registrable label
   registrable: string // sld + '.' + suffix
   hosted: boolean // the suffix is a hosting service, open to anyone
+  wild: boolean // one suffix label was matched by '*': often a region, on some hosts anyone's choice
 }
 
-/** Split a host into registrable label, public suffix, and sub-domains per the PSL. */
-export function registrableParts(host: string): HostParts {
+/** Split a host into registrable label, public suffix, and sub-domains per the PSL.
+ *  noWild: treat the label a hosting '*' stands for as the site's name instead. */
+export function registrableParts(host: string, noWild = false): HostParts {
   const labels = host.split('.').filter(Boolean)
   let suffixLen = 0 // number of labels in the winning public suffix
 
@@ -10809,11 +10811,11 @@ export function registrableParts(host: string): HostParts {
 
   // A hosting suffix is longer than the public suffix it sits on, so it wins.
   let hosted = false
-  let free = '' // the label a '*' stood for: often a region, but on some hosts anyone picks it
+  let wild = false
   for (let i = 0; i < labels.length - suffixLen; i++) {
-    const wild = i > 0 && HOSTING.has('*.' + labels.slice(i + 1).join('.'))
-    if (wild || HOSTING.has(labels.slice(i).join('.'))) {
-      if (wild) free = labels[i]
+    const star = !noWild && i > 0 && HOSTING.has('*.' + labels.slice(i + 1).join('.'))
+    if (star || HOSTING.has(labels.slice(i).join('.'))) {
+      wild = star
       suffixLen = labels.length - i
       hosted = true
       break
@@ -10824,13 +10826,13 @@ export function registrableParts(host: string): HostParts {
   const suffix = labels.slice(labels.length - suffixLen)
   const rest = labels.slice(0, labels.length - suffixLen)
   const sld = rest.length ? rest[rest.length - 1] : ''
-  // The free label is listed with the sub-domains so the brand checks always see it.
-  const subdomains = free ? [free, ...rest.slice(0, -1)] : rest.slice(0, -1)
+  const subdomains = rest.slice(0, -1)
   return {
     sld,
     suffix: suffix.join('.'),
     subdomains,
     registrable: (sld ? sld + '.' : '') + suffix.join('.'),
     hosted,
+    wild,
   }
 }
