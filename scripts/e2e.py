@@ -12,8 +12,9 @@ from playwright.sync_api import sync_playwright
 
 EXT = str(pathlib.Path(__file__).resolve().parent.parent / "extension-dist")
 PAGE = "<!doctype html><title>x</title><h1>Hello</h1>"
-LINKS = PAGE + ''.join(f'<p><a href="http://{h}/">link {i}</a></p>' for i, h in enumerate(
-    ["g00gle-login.xyz", "netflix-billing.vercel.app", "wikipedia.org", "my-portfolio.vercel.app"]))
+LINKS = PAGE + ''.join(f'<p><a href="http://{h}">link {i}</a></p>' for i, h in enumerate(
+    ["g00gle-login.xyz", "netflix-billing.vercel.app", "wikipedia.org", "my-portfolio.vercel.app",
+    'icicibank.onelink.me/x?pid=1', 'icicibank.onelink.me/x?af_r=http%3A%2F%2Fsecure-paypal.xyz%2F']))
 LOGIN = '<!doctype html><title>PayPal: log in</title><h1>PayPal</h1><form><input type="email"><input type="password"></form>'
 
 # url -> what must appear: 'block' screen, 'any' warning, or None
@@ -56,7 +57,7 @@ def main():
         bad += not visit("http://random-shop-page.com/login-page", "any")   # brand-named login on a stranger's site
         page.goto("http://links.example/"); page.wait_for_timeout(2500)
         flags = page.evaluate("() => [...document.querySelectorAll('a')].map(a => !!(a.querySelector('.pg-flag') || a.nextElementSibling?.classList.contains('pg-flag')))")
-        ok = flags == [True, True, False, False]; bad += not ok
+        ok = flags == [True, True, False, False, False, True]; bad += not ok
         print("ok  " if ok else "FAIL", "link badges", flags)
         ctx.close()
     print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

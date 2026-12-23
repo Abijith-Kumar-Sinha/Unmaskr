@@ -7,7 +7,7 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-23, v0.5, branch `v0.5`):** 165 brands. On held-out data the rules
+**Current state (2026-12-24, v0.5):** 165 brands. On held-out data the rules
 catch 93.6 % of live phishing that names a protected brand (v0.4: 72.1 %; the gain is the longer
 brand list) and 80.4 % of registered lookalikes (v0.4: 84.1 %), with 0.103 % false warnings on
 180,000 ordinary sites (v0.4: 0.098 %). Free-hosting customers are judged separately, digit swap +

@@ -524,10 +524,16 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       add('Brand name on a non-official domain', `Uses '${exactCoreBrand.core}' but the domain ${registrable} is not the official ${exactCoreBrand.domain}.`, w)
     }
   } else if (subMatches.length) {
-    // Several brands in one name (playstation-paypal.com): judge the strictest, then the longest.
+    // A bank / payment / government brand glued to another word at either end
+    // (onlinehdfcbank.com, paytmpay.com): regulated brands do not do this
+    // either, except multinationals (`ownsName`), which own many side sites (santanderconsumer.it).
+    const isGlued = (b: Brand) => !ABLATE.noGluedStrict && !b.generic && (!b.ownsName || b.category === 'Payments') && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
+      (sldSkel.startsWith(b.core) || sldSkel.endsWith(b.core))
+    // Several brands in one name (playstation-paypal.com, microsoftpaypal.com): judge the
+    // strictest, then the longest, so a harmless brand cannot shield a bank.
     const found = new Set(subMatches.map((m) => m.pattern))
     const b = substrBrands.filter((x) => found.has(x.core))
-      .sort((x, y) => +standsAlone(y, sldSkel) - +standsAlone(x, sldSkel) || +!!x.generic - +!!y.generic || y.core.length - x.core.length)[0]
+      .sort((x, y) => +standsAlone(y, sldSkel) - +standsAlone(x, sldSkel) || +isGlued(y) - +isGlued(x) || +!!x.generic - +!!y.generic || y.core.length - x.core.length)[0]
     // A brand embedded in a *longer* label is only an attack when corroborated by
     // a lure word, a throwaway TLD, or a homoglyph — benign brand-owned products
     // and infrastructure embed the name too (amazonvideo.com, googleblog.com).
@@ -548,11 +554,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // belong in altDomains; the v0.3 rule limited this to regulated categories
     // (ABLATE.comboStrictOnly measures that trade-off).
     const asWord = b ? !b.generic && (!ABLATE.comboStrictOnly || STRICT_COMBO.has(b.category)) && tokens.includes(b.core) : false
-    // A bank / payment / government brand glued to another word at either end
-    // (onlinehdfcbank.com, paytmpay.com): regulated brands do not do this
-    // either, except multinationals (`ownsName`), which own many side sites (santanderconsumer.it).
-    const glued = b ? !ABLATE.noGluedStrict && !b.generic && (!b.ownsName || b.category === 'Payments') && STRICT_COMBO.has(b.category) && b.core.length >= 5 &&
-      (sldSkel.startsWith(b.core) || sldSkel.endsWith(b.core)) : false
+    const glued = b ? isGlued(b) : false
     // A global brand glued to digits or to a scrap too short to be a word (amazon699.net,
     // wwwgoogle.com). A neutral WORD is not enough: that rule was a quarter of all false
     // alarms (spotifystats, santanderconsumer) for 3 points of live phishing.

@@ -133,7 +133,7 @@ for (const d of ['www.paypa1-login.ewp.live', 'a.faceb00k.ewp.live', 'a.sbi-logi
 expect('paypal.paypal-login.ewp.live', 'dangerous', 'RT-37 the stricter of the two verdicts wins')
 if (predictML('faceb00k.eastus.cloudapp.azure.com').level === 'safe') throw new Error('RT-37 (ML): both boundaries')
 for (const d of ['chaserewards.com', 'chaserefund.com', 'npcilogin.com', 'g5tindia-refund.com', 'paypalmembers.com', 'twitch-login.com', 'walmart-refund.xyz', 'openai.com.account-check.xyz',
-  'purchase-chaserewards.com', 'npcil-npcilogin.com', 'chaserewards.some-site.com', 'playstation-paypal.com', 'epicgames-hdfcbank.com'])
+  'purchase-chaserewards.com', 'npcil-npcilogin.com', 'chaserewards.some-site.com', 'playstation-paypal.com', 'epicgames-hdfcbank.com', 'microsoftpaypal.com', 'paypalmicrosoft.com', 'steamcommunityhdfcbank.com'])
   expect(d, 'flag', 'RT-38 exemptions must not shield bait')
 // Found by the real-page crawl: links on the brands' own sites.
 for (const d of ['icicibank.onelink.me', 'swiggy.onelink.me', 'dropbox.slack.com', 'netflix.enterprise.slack.com', 'dropbox.gcs-web.com', 'fedex.eu.qualtrics.com', 'github.community', 'github.careers']) {

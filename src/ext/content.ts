@@ -312,7 +312,7 @@ async function pageChecks() {
     return topBar('this sign-in address is padded to an unusual length, a trick used to hide where it sends you. Don&#39;t approve it unless you are sure.')
   }
   if (target) {
-    const rv = await check(target)
+    const rv = await check(unwrapRedirect(new URL(target)).href)
     if (rv && rv.level !== 'safe') {
       pageWarned = true
       return topBar(`this sign-in will send you, and access to your account, to <b>${esc(rv.host)}</b>, which looks like a fake of <b>${esc(rv.brand?.name ?? 'a trusted site')}</b>. Don&#39;t approve it.`)
@@ -404,7 +404,8 @@ const REDIRECTORS: Record<string, string[]> = {
 }
 function unwrapRedirect(u: URL): URL {
   const keys = REDIRECTORS[u.hostname] ??
-    (u.hostname.endsWith('.safelinks.protection.outlook.com') ? ['url'] : null)
+    (u.hostname.endsWith('.safelinks.protection.outlook.com') ? ['url']
+      : u.hostname.endsWith('.onelink.me') ? ['af_r', 'af_web_dp'] : null) // where an app link goes on a computer
   if (!keys) return u
   // google.com/search?q=… is a search, not a redirect: only /url (and YouTube's /redirect) forward.
   if (/(^|\.)google\.com$/.test(u.hostname) && u.pathname !== '/url') return u

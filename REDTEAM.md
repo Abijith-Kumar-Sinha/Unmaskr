@@ -244,6 +244,8 @@ regression assert in `scripts/test.ts`.
 | RT-38 | Exempting ordinary words ("chaser") also hid `chaserewards.com`. | An exemption never applies when bait follows the name. |
 | RT-39 | Only the first occurrence was checked, and in `playstation-paypal.com` the weaker brand won. | Every occurrence is checked; the strictest brand is used. |
 | RT-40 | Trusting any company name on business services such as `onelink.me` also trusted `paypal.onelink.me`, and switched off the password-page block and the sign-in redirect check there. | An exact list of 21 addresses already in use, whose names nobody else can register. |
+| RT-41 | A harmless brand shielded a bank or payment brand in the same name (`microsoftpaypal.com`; also in v0.4). | The regulated brand is judged first. |
+| RT-42 | A genuine app link can carry another destination (`icicibank.onelink.me/x?af_r=…`). | The destination is judged, for links and for sign-in redirects. |
 
 **Fuzzer** on the 165-brand set (5,919 attacks): **8.6 %** bypass; benign controls 0 / 394. This
 is not comparable with v0.4's 3.5 %, which ran on 79 brands. The structural attacks stay at 0 %:
