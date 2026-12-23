@@ -272,15 +272,14 @@ function stripEdges(s: string): string {
   return t
 }
 
-// Near matches that are different words, not misspellings. For names that are close to
-// everyday words (iCloud/cloud, OpenSea/opensrs): more than one edit, or a changed first
-// letter. For short '<name>bank' cores the shared 'bank' hides how different the names
-// are (ambank / aubank, axabank / axisbank), so the name part itself must match.
+// Near matches that are different words, not misspellings: see Brand.nearWord. And for
+// names that are a few letters plus 'bank' or 'india', the shared ending hides how
+// different they are (ambank / aubank, knnindia / pnbindia), so the short part must match.
 function differentWord(b: Brand, word: string, dist: number, disguised: boolean): boolean {
   if (b.notIn?.some((w) => word.includes(w))) return true
-  if (b.common && dist > 0.25 && (dist > 1 || word[0] !== b.core[0])) return true
-  const stem = b.core.endsWith('bank') ? b.core.slice(0, -4) : ''
-  return stem.length > 0 && stem.length <= 4 && !disguised && !word.includes(stem)
+  if (b.nearWord && dist > 0.25 && (dist > 1 || word[0] !== b.core[0])) return true
+  const stem = /^(..)bank$|^(...)india$/.exec(b.core)
+  return stem !== null && !disguised && !word.includes(stem[1] ?? stem[2])
 }
 
 function misspeltWord(label: string, tokens: string[], corroborated: boolean, brands: Brand[]) {
@@ -550,7 +549,7 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
     const disguised = rr.trace.some((o) => o.kind === 'visual' || o.kind === 'keyboard' || o.type === 'transpose')
     const corroboratedNear = lure.length > 0 || tldSuspicious || homoglyphUsed
     const doubled = rr.trace.some((o, i) => o.type === 'del' && (o.a === rr.trace[i - 1]?.a || o.a === rr.trace[i + 1]?.a))
-    const shortOk = corroboratedNear || (disguised && (nearest.core.length > 4 || visual || swapped)) || doubled || (!nearest.common && nearest.core.length > 4 && (!ABLATE.shortCoreRule || nearest.core.length > 5))
+    const shortOk = corroboratedNear || (disguised && (nearest.core.length > 4 || visual || swapped)) || doubled || (!nearest.nearWord && nearest.core.length > 4 && (!ABLATE.shortCoreRule || nearest.core.length > 5))
     // …unless the name is long: a typo of 'telegram' is not an ordinary word.
     const genericOk = !nearest.generic || corroboratedNear || nearest.core.length >= 8
     if ((bestSim >= 0.8 || shortCoreSwap) && shortOk && genericOk && !differentWord(nearest, sldSkel, bestDist, disguised)) {

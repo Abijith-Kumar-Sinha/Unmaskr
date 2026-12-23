@@ -39,7 +39,7 @@ const EXTRA_HOSTING = ['weebly.com', 'weeblysite.com', 'godaddysites.com', 'glit
   'peraichi.com', '8b.io', 'unifiedlayer.com', 'hs-sites-eu1.com', 'meusitehostgator.com.br', 'v6.rocks', 'faqserv.com', '1gb.ru', 'ftp1.biz',
   'ddnss.eu', 'jumpingcrab.com', 'strangled.net', 'ns1.name', 'ghost.io', 'ct8.pl', 'binero.se', 'koyeb.app', 'myddns.com', 'bravesites.com',
   'nazwa.pl',
-  '*.cloudapp.azure.com', 'zendesk.com', 'freshdesk.com', 'notion.site',
+  '*.cloudapp.azure.com', 'zendesk.com', 'freshdesk.com', 'notion.site', 'onelink.me',
   // Customer content on a brand's own domain: never "official" for that brand.
   'amazonaws.com', 'windows.net', 'sharepoint.com', 'onmicrosoft.com', 'googleusercontent.com', 'sites.google.com', 'script.google.com',
   // Blogger's country copies (blogspot.com itself is in the list).
@@ -51,7 +51,9 @@ const hosting = new Set(EXTRA_HOSTING)
 for (let line of priv.split(/\r?\n/)) {
   line = line.trim().toLowerCase()
   if (!line || line.startsWith('//') || line.startsWith('!')) continue
-  hosting.add(line) // '*.x' kept as written
+  // '*.x' keeps its free label only where that label is a cloud region nobody can choose.
+  // Elsewhere (*.ewp.live) an attacker picks it, so it must stay visible to the brand checks.
+  hosting.add(line.startsWith('*.') && !line.endsWith('.amazonaws.com') ? line.slice(2) : line)
 }
 
 const normal = [], wildcard = [], exception = []
@@ -119,7 +121,7 @@ export function registrableParts(host: string): HostParts {
   let hosted = false
   for (let i = 0; i < labels.length - suffixLen; i++) {
     // '*.x' (one free label, e.g. an AWS region) is as long as the name it stands for.
-    if (HOSTING.has(labels.slice(i).join('.')) || HOSTING.has('*.' + labels.slice(i + 1).join('.'))) {
+    if (HOSTING.has(labels.slice(i).join('.')) || (i > 0 && HOSTING.has('*.' + labels.slice(i + 1).join('.')))) {
       suffixLen = labels.length - i
       hosted = true
       break

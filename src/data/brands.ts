@@ -19,6 +19,9 @@ export interface Brand {
   // The name turns up inside many unrelated site names (pineapple, applevalley, fan
   // sites), so glued to a neutral word it needs corroboration.
   common?: boolean
+  // The name is one letter away from everyday words (iCloud / cloud, Twitch / switch), so
+  // a near match needs the same first letter and a single edit.
+  nearWord?: boolean
   // Longer ordinary words that contain the name and are nobody's disguise.
   notIn?: string[]
 }
@@ -37,13 +40,13 @@ export const BRANDS: Brand[] = [
   { name: 'Kotak', core: 'kotak', common: true, notIn: ['mahkota'], domain: 'kotak.com', category: 'Bank',
     altDomains: ['kotaksecurities.com', 'kotaklife.com', 'kotakmf.com', 'kotakbank.com'] },
   { name: 'Bank of Baroda', core: 'bankofbaroda', domain: 'bankofbaroda.in', category: 'Bank' },
-  { name: 'Punjab National Bank', core: 'pnbindia', common: true, domain: 'pnbindia.in', category: 'Bank' },
+  { name: 'Punjab National Bank', core: 'pnbindia', domain: 'pnbindia.in', category: 'Bank' },
   { name: 'Canara Bank', core: 'canarabank', domain: 'canarabank.com', category: 'Bank' },
   // UPI / Payments
   { name: 'Paytm', core: 'paytm', domain: 'paytm.com', category: 'Payments', ownsName: true,
     altDomains: ['paytmmoney.com', 'paytmmall.com', 'paytmbank.com', 'paytmpayments.com'] },
   { name: 'PhonePe', core: 'phonepe', domain: 'phonepe.com', category: 'Payments', ownsName: true },
-  { name: 'Google Pay', core: 'gpay', domain: 'gpay.app', category: 'Payments', generic: true },
+  { name: 'Google Pay', core: 'gpay', domain: 'gpay.app', category: 'Payments', common: true, nearWord: true },
   { name: 'BHIM', core: 'bhim', domain: 'bhimupi.org.in', category: 'Payments' },
   { name: 'Razorpay', core: 'razorpay', domain: 'razorpay.com', category: 'Payments', ownsName: true },
   { name: 'PayPal', core: 'paypal', domain: 'paypal.com', category: 'Payments', ownsName: true,
@@ -74,7 +77,7 @@ export const BRANDS: Brand[] = [
   // Logistics / Gov
   { name: 'India Post', core: 'indiapost', domain: 'indiapost.gov.in', category: 'Logistics', altDomains: ['ippbonline.com'] },
   { name: 'IRCTC', core: 'irctc', domain: 'irctc.co.in', category: 'Travel' },
-  { name: 'EPFO', core: 'epfindia', common: true, domain: 'epfindia.gov.in', category: 'Government' },
+  { name: 'EPFO', core: 'epfindia', domain: 'epfindia.gov.in', category: 'Government' },
   // Added in the red-team pass (gap B): Indian government-scheme, telecom and
   // insurance lures from the India smishing wave, plus more banks and the
   // global brands that dominate brand-phishing reports.
@@ -83,7 +86,7 @@ export const BRANDS: Brand[] = [
   { name: 'DigiLocker', core: 'digilocker', domain: 'digilocker.gov.in', category: 'Government' },
   { name: 'Parivahan (e-Challan)', core: 'parivahan', domain: 'parivahan.gov.in', category: 'Government' },
   { name: 'NPCI', core: 'npci', domain: 'npci.org.in', category: 'Payments' },
-  { name: 'LIC', core: 'licindia', common: true, domain: 'licindia.in', category: 'Insurance' },
+  { name: 'LIC', core: 'licindia', domain: 'licindia.in', category: 'Insurance' },
   { name: 'IndusInd Bank', core: 'indusind', domain: 'indusind.com', category: 'Bank' },
   { name: 'Yes Bank', core: 'yesbank', domain: 'yesbank.in', category: 'Bank' },
   { name: 'IDFC FIRST Bank', core: 'idfcfirstbank', domain: 'idfcfirstbank.com', category: 'Bank', altDomains: ['idfcbank.com', 'idfcfirst.bank.in'] },
@@ -137,23 +140,23 @@ export const BRANDS: Brand[] = [
   { name: 'Passport Seva', core: 'passportindia', domain: 'passportindia.gov.in', category: 'Government' },
   // ── v0.5: targets found in live phishing (Phishing.Database), plus the main Indian
   // banks and services that were missing. Every domain below is in the Tranco top 1M.
-  { name: 'Apple ID', core: 'appleid', common: true, notIn: ['applied'], domain: 'apple.com', category: 'Tech' },
-  { name: 'iCloud', core: 'icloud', common: true, domain: 'icloud.com', category: 'Tech', ownsName: true, altDomains: ['icloud.com.cn'] },
+  { name: 'Apple ID', core: 'appleid', common: true, nearWord: true, notIn: ['applied'], domain: 'apple.com', category: 'Tech' },
+  { name: 'iCloud', core: 'icloud', common: true, nearWord: true, domain: 'icloud.com', category: 'Tech', ownsName: true, altDomains: ['icloud.com.cn'] },
   { name: 'USPS', core: 'usps', domain: 'usps.com', category: 'Logistics', altDomains: ['usps.gov'] },
   { name: 'UPS', core: 'ups', domain: 'ups.com', category: 'Logistics' },
-  { name: 'Royal Mail', core: 'royalmail', common: true, domain: 'royalmail.com', category: 'Logistics', altDomains: ['royalmail.net'] },
+  { name: 'Royal Mail', core: 'royalmail', common: true, nearWord: true, domain: 'royalmail.com', category: 'Logistics', altDomains: ['royalmail.net'] },
   { name: 'Evri', core: 'myhermes', domain: 'evri.com', category: 'Logistics', altDomains: ['hermesworld.com', 'myhermes.de', 'myhermes.at'] },
   { name: 'Australia Post', core: 'auspost', domain: 'auspost.com.au', category: 'Logistics' },
   { name: 'Purolator', core: 'purolator', domain: 'purolator.com', category: 'Logistics' },
   { name: 'Blue Dart', core: 'bluedart', domain: 'bluedart.com', category: 'Logistics' },
-  { name: 'Delhivery', core: 'delhivery', common: true, domain: 'delhivery.com', category: 'Logistics' },
+  { name: 'Delhivery', core: 'delhivery', common: true, nearWord: true, domain: 'delhivery.com', category: 'Logistics' },
   { name: 'DTDC', core: 'dtdc', domain: 'dtdc.com', category: 'Logistics', altDomains: ['dtdc.in', 'dtdc.co.in'] },
   { name: 'E-ZPass / EZDrive', core: 'ezdrivema', domain: 'ezdrivema.com', category: 'Government' },
   { name: 'Rakuten', core: 'rakuten', domain: 'rakuten.co.jp', category: 'Shopping', ownsName: true, altDomains: ['rakuten.com'] },
   { name: 'eBay', core: 'ebay', domain: 'ebay.com', category: 'Shopping', ownsName: true, altDomains: ['ebayimg.com', 'ebaystatic.com'] },
   { name: 'Walmart', core: 'walmart', domain: 'walmart.com', category: 'Shopping', ownsName: true },
-  { name: 'AliExpress', core: 'aliexpress', common: true, domain: 'aliexpress.com', category: 'Shopping', ownsName: true },
-  { name: 'Shopee', core: 'shopee', common: true, domain: 'shopee.com', category: 'Shopping', ownsName: true },
+  { name: 'AliExpress', core: 'aliexpress', common: true, nearWord: true, domain: 'aliexpress.com', category: 'Shopping', ownsName: true },
+  { name: 'Shopee', core: 'shopee', common: true, nearWord: true, domain: 'shopee.com', category: 'Shopping', ownsName: true },
   { name: 'Mercado Libre', core: 'mercadolibre', domain: 'mercadolibre.com', category: 'Shopping', ownsName: true },
   { name: 'Allegro', core: 'allegro', domain: 'allegro.pl', category: 'Shopping', generic: true, altDomains: ['allegrolokalnie.pl'] },
   { name: 'Airbnb', core: 'airbnb', domain: 'airbnb.com', category: 'Travel', ownsName: true },
@@ -162,67 +165,67 @@ export const BRANDS: Brand[] = [
   { name: 'Santander', core: 'santander', notIn: ['desantander'], domain: 'santander.com', category: 'Bank', ownsName: true },
   { name: 'Barclays', core: 'barclays', domain: 'barclays.co.uk', category: 'Bank', ownsName: true, altDomains: ['barclays.com'] },
   { name: 'NatWest', core: 'natwest', domain: 'natwest.com', category: 'Bank' },
-  { name: 'Revolut', core: 'revolut', common: true, notIn: ['revolution', 'revolute'], domain: 'revolut.com', category: 'Bank', ownsName: true },
-  { name: 'Citibank', core: 'citibank', common: true, domain: 'citi.com', category: 'Bank', ownsName: true, altDomains: ['citibank.com', 'citibankonline.com'] },
+  { name: 'Revolut', core: 'revolut', common: true, nearWord: true, notIn: ['revolution', 'revolute'], domain: 'revolut.com', category: 'Bank', ownsName: true },
+  { name: 'Citibank', core: 'citibank', common: true, nearWord: true, domain: 'citi.com', category: 'Bank', ownsName: true, altDomains: ['citibank.com', 'citibankonline.com'] },
   { name: 'Capital One', core: 'capitalone', domain: 'capitalone.com', category: 'Bank', ownsName: true },
   { name: 'Interac', core: 'interac', domain: 'interac.ca', category: 'Payments', generic: true },
   { name: 'Itau', core: 'itau', domain: 'itau.com.br', category: 'Bank', altDomains: ['itau.com', 'itau.co', 'itau.com.uy', 'itau.com.py', 'itau.cl', 'itau.com.ar'] },
   { name: 'BBVA', core: 'bbva', domain: 'bbva.com', category: 'Bank', ownsName: true },
-  { name: 'Binance', core: 'binance', domain: 'binance.com', category: 'Crypto', ownsName: true, common: true, altDomains: ['binance.org', 'bnbstatic.com'] },
+  { name: 'Binance', core: 'binance', domain: 'binance.com', category: 'Crypto', ownsName: true, common: true, nearWord: true, altDomains: ['binance.org', 'bnbstatic.com'] },
   { name: 'Kraken', core: 'kraken', domain: 'kraken.com', category: 'Crypto', generic: true },
   { name: 'Ledger', core: 'ledger', domain: 'ledger.com', category: 'Crypto', generic: true },
   { name: 'Trezor', core: 'trezor', domain: 'trezor.io', category: 'Crypto', ownsName: true },
-  { name: 'imToken', core: 'imtoken', common: true, domain: 'token.im', category: 'Crypto' },
-  { name: 'OpenSea', core: 'opensea', domain: 'opensea.io', category: 'Crypto', common: true },
+  { name: 'imToken', core: 'imtoken', common: true, nearWord: true, domain: 'token.im', category: 'Crypto' },
+  { name: 'OpenSea', core: 'opensea', domain: 'opensea.io', category: 'Crypto', common: true, nearWord: true },
   { name: 'Uniswap', core: 'uniswap', domain: 'uniswap.org', category: 'Crypto' },
   { name: 'PancakeSwap', core: 'pancakeswap', domain: 'pancakeswap.finance', category: 'Crypto', altDomains: ['pancakeswap.com'] },
   { name: 'Blockchain.com', core: 'blockchain', domain: 'blockchain.com', category: 'Crypto', generic: true },
-  { name: 'Garena', core: 'garena', common: true, domain: 'garena.com', category: 'Gaming', ownsName: true },
-  { name: 'Twitch', core: 'twitch', common: true, domain: 'twitch.tv', category: 'Social', ownsName: true },
+  { name: 'Garena', core: 'garena', common: true, nearWord: true, domain: 'garena.com', category: 'Gaming', ownsName: true },
+  { name: 'Twitch', core: 'twitch', common: true, nearWord: true, domain: 'twitch.tv', category: 'Social', ownsName: true },
   { name: 'Snapchat', core: 'snapchat', domain: 'snapchat.com', category: 'Social', ownsName: true },
   { name: 'Epic Games', core: 'epicgames', domain: 'epicgames.com', category: 'Gaming', altDomains: ['epicgames.dev', 'epicgames.net'] },
   { name: 'PlayStation', core: 'playstation', domain: 'playstation.com', category: 'Gaming', ownsName: true },
   { name: 'ChatGPT', core: 'chatgpt', domain: 'chatgpt.com', category: 'Tech', ownsName: true },
-  { name: 'OpenAI', core: 'openai', common: true, domain: 'openai.com', category: 'Tech', ownsName: true },
-  { name: 'GitHub', core: 'github', common: true, domain: 'github.com', category: 'Tech', ownsName: true, altDomains: ['githubusercontent.com', 'githubassets.com', 'github.blog'] },
+  { name: 'OpenAI', core: 'openai', common: true, nearWord: true, domain: 'openai.com', category: 'Tech', ownsName: true },
+  { name: 'GitHub', core: 'github', common: true, nearWord: true, domain: 'github.com', category: 'Tech', ownsName: true, altDomains: ['githubusercontent.com', 'githubassets.com', 'github.blog'] },
   { name: 'Verizon', core: 'verizon', domain: 'verizon.com', category: 'Telecom', ownsName: true, altDomains: ['verizonwireless.com'] },
   { name: 'Vodafone', core: 'vodafone', domain: 'vodafone.com', category: 'Telecom', ownsName: true },
-  { name: 'Indian Bank', core: 'indianbank', common: true, domain: 'indianbank.in', category: 'Bank' },
+  { name: 'Indian Bank', core: 'indianbank', common: true, nearWord: true, domain: 'indianbank.in', category: 'Bank' },
   { name: 'Bank of India', core: 'bankofindia', domain: 'bankofindia.co.in', category: 'Bank', altDomains: ['bankofindia.com'] },
   { name: 'Central Bank of India', core: 'centralbankofindia', domain: 'centralbankofindia.co.in', category: 'Bank' },
-  { name: 'Indian Overseas Bank', core: 'iobnet', common: true, domain: 'iob.in', category: 'Bank', altDomains: ['iobnet.co.in'] },
-  { name: 'UCO Bank', core: 'ucobank', common: true, domain: 'ucobank.com', category: 'Bank' },
-  { name: 'Federal Bank', core: 'federalbank', common: true, domain: 'federalbank.co.in', category: 'Bank' },
-  { name: 'IDBI Bank', core: 'idbibank', common: true, domain: 'idbibank.in', category: 'Bank' },
-  { name: 'RBL Bank', core: 'rblbank', common: true, domain: 'rblbank.com', category: 'Bank' },
+  { name: 'Indian Overseas Bank', core: 'iobnet', common: true, nearWord: true, domain: 'iob.in', category: 'Bank', altDomains: ['iobnet.co.in'] },
+  { name: 'UCO Bank', core: 'ucobank', common: true, nearWord: true, domain: 'ucobank.com', category: 'Bank' },
+  { name: 'Federal Bank', core: 'federalbank', common: true, nearWord: true, domain: 'federalbank.co.in', category: 'Bank' },
+  { name: 'IDBI Bank', core: 'idbibank', common: true, nearWord: true, domain: 'idbibank.in', category: 'Bank' },
+  { name: 'RBL Bank', core: 'rblbank', common: true, nearWord: true, domain: 'rblbank.com', category: 'Bank' },
   { name: 'Bandhan Bank', core: 'bandhanbank', domain: 'bandhanbank.com', category: 'Bank' },
-  { name: 'AU Small Finance Bank', core: 'aubank', common: true, domain: 'aubank.in', category: 'Bank' },
+  { name: 'AU Small Finance Bank', core: 'aubank', common: true, nearWord: true, domain: 'aubank.in', category: 'Bank' },
   { name: 'Karnataka Bank', core: 'karnatakabank', domain: 'karnatakabank.com', category: 'Bank' },
   { name: 'South Indian Bank', core: 'southindianbank', domain: 'southindianbank.com', category: 'Bank' },
   { name: 'ICICI Direct', core: 'icicidirect', domain: 'icicidirect.com', category: 'Finance' },
   { name: 'HDFC Life', core: 'hdfclife', domain: 'hdfclife.com', category: 'Insurance' },
-  { name: 'SBI Life', core: 'sbilife', common: true, domain: 'sbilife.co.in', category: 'Insurance' },
+  { name: 'SBI Life', core: 'sbilife', common: true, nearWord: true, domain: 'sbilife.co.in', category: 'Insurance' },
   { name: 'MobiKwik', core: 'mobikwik', domain: 'mobikwik.com', category: 'Payments' },
   { name: 'FreeCharge', core: 'freecharge', domain: 'freecharge.in', category: 'Payments' },
   { name: 'BharatPe', core: 'bharatpe', domain: 'bharatpe.com', category: 'Payments', altDomains: ['bharatpe.in'] },
   { name: 'Cashfree', core: 'cashfree', domain: 'cashfree.com', category: 'Payments' },
-  { name: 'Angel One', core: 'angelone', common: true, domain: 'angelone.in', category: 'Finance' },
+  { name: 'Angel One', core: 'angelone', common: true, nearWord: true, domain: 'angelone.in', category: 'Finance' },
   { name: 'BSNL', core: 'bsnl', domain: 'bsnl.co.in', category: 'Telecom', altDomains: ['bsnl.in'] },
-  { name: 'JioMart', core: 'jiomart', common: true, domain: 'jiomart.com', category: 'Shopping' },
-  { name: 'BigBasket', core: 'bigbasket', common: true, domain: 'bigbasket.com', category: 'Shopping' },
-  { name: 'Blinkit', core: 'blinkit', common: true, domain: 'blinkit.com', category: 'Shopping' },
+  { name: 'JioMart', core: 'jiomart', common: true, nearWord: true, domain: 'jiomart.com', category: 'Shopping' },
+  { name: 'BigBasket', core: 'bigbasket', common: true, nearWord: true, domain: 'bigbasket.com', category: 'Shopping' },
+  { name: 'Blinkit', core: 'blinkit', common: true, nearWord: true, domain: 'blinkit.com', category: 'Shopping' },
   { name: 'Tata CLiQ', core: 'tatacliq', domain: 'tatacliq.com', category: 'Shopping' },
   { name: 'Dream11', core: 'dream11', domain: 'dream11.com', category: 'Gaming' },
-  { name: 'redBus', core: 'redbus', common: true, domain: 'redbus.in', category: 'Travel', altDomains: ['redbus.com', 'redbus.my', 'redbus.id', 'redbus.pe', 'redbus.sg'] },
+  { name: 'redBus', core: 'redbus', common: true, nearWord: true, domain: 'redbus.in', category: 'Travel', altDomains: ['redbus.com', 'redbus.my', 'redbus.id', 'redbus.pe', 'redbus.sg'] },
   { name: 'Goibibo', core: 'goibibo', domain: 'goibibo.com', category: 'Travel' },
   { name: 'Cleartrip', core: 'cleartrip', domain: 'cleartrip.com', category: 'Travel', altDomains: ['cleartrip.ae', 'cleartrip.sa'] },
-  { name: 'ixigo', core: 'ixigo', common: true, domain: 'ixigo.com', category: 'Travel' },
+  { name: 'ixigo', core: 'ixigo', common: true, nearWord: true, domain: 'ixigo.com', category: 'Travel' },
   { name: 'IndiGo', core: 'goindigo', domain: 'goindigo.in', category: 'Travel' },
   { name: 'BookMyShow', core: 'bookmyshow', domain: 'bookmyshow.com', category: 'Media' },
-  { name: 'Hotstar', core: 'hotstar', common: true, domain: 'hotstar.com', category: 'Media', altDomains: ['jiohotstar.com'] },
+  { name: 'Hotstar', core: 'hotstar', common: true, nearWord: true, domain: 'hotstar.com', category: 'Media', altDomains: ['jiohotstar.com'] },
   { name: 'NSDL', core: 'nsdl', domain: 'nsdl.co.in', category: 'Finance', altDomains: ['nsdl.com'] },
   { name: 'PM-KISAN', core: 'pmkisan', domain: 'pmkisan.gov.in', category: 'Government' },
-  { name: 'GST Portal', core: 'gstindia', common: true, domain: 'gst.gov.in', category: 'Government' },
+  { name: 'GST Portal', core: 'gstindia', common: true, nearWord: true, domain: 'gst.gov.in', category: 'Government' },
 ]
 
 // Registries where only verified institutions can register a name: RBI made
@@ -253,10 +256,11 @@ export const INFRA = ['akadns.net', 'edgesuite.net', 'edgekey.net', 'akamaized.n
   'mcas.ms', 'aaplimg.com', 'cdn.cloudflare.net', 'cngslb.com',
   'cdngslb.com', 'alikunlun.com', 'awsdns.com', 'omtrdc.net', 'ntp.org']
 
-// Business services where a customer company gets its own sub-domain through a sales
-// contract, not a free sign-up form.
-export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'force.com', 'qualtrics.com', 'goskope.com', 'securly.com',
-  'onelink.me', 'okta.com', 'service-now.com', 'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
+// Business services where a customer company gets its own sub-domain and the page is the
+// service's own (a sign-in, a supplier portal), never free-form content someone could
+// write. Survey, form and link services do not belong here.
+export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com',
+  'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
 
 // TLDs commonly abused for throwaway phishing domains.
 export const SUSPICIOUS_TLDS = new Set([

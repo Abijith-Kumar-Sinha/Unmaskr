@@ -121,6 +121,7 @@ expect('pineapple-apple-login.com', 'flag', 'RT-31 an innocent word is not a shi
   if (a === b || c !== 'x.s3.us-east-2.amazonaws.com') throw new Error('RT-32: each bucket is its own site')
   if (parseHost('ec2-1-2.eu-west-2.compute.amazonaws.com').registrable !== 'ec2-1-2.eu-west-2.compute.amazonaws.com') throw new Error('RT-32: wildcard hosting rule')
 }
+for (const d of ['paypal-login.ewp.live', 'a.paypal-login.ewp.live', 'paypal-login.eastus.cloudapp.azure.com', 'paypal.qualtrics.com', 'paypal.onelink.me']) expect(d, 'flag', 'RT-33 hosting rule must not hide the chosen label')
 // A misspelt brand as one word of the name.
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
 // Ordinary words and names that only look close.
