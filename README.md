@@ -75,8 +75,9 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 
 **Extension layers**
 - `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), per-tab badge, protection stats, learns history. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
-- `content.ts` — lightweight (~23 KB, no engine inside): block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
-- `popup.tsx` — dashboard: stats, current verdict, homoglyph + alignment view, recent threats, manual checker.
+- `content.ts` — lightweight (~41 KB, no engine inside): block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
+- `unmask.ts` — the "unmask" screen shared by the block screen and the popup: it first shows the address the fake wants you to read, then the false letters fall off and show what is really there. Text is drawn as shapes (`letters.ts`, made by `scripts/make-letters.py`) so a page cannot swap the font of a warning.
+- `popup.tsx` — a plain answer for the open tab, a box to check any link, and a Details section with the score, reasons, letter alignment, Rules/ML, counters and recent blocks.
 - `storage.ts` — visit counts, trusted-site learning, stats, recent threats (`chrome.storage.local`).
 
 ---
@@ -154,7 +155,7 @@ python scripts/e2e.py    # browser test on the dev build (needs playwright)
 - **Finite brand list** — 165 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
 - **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, and reviews and our own checks of v0.5 another 16 (all fixed; fuzzer bypass 8.6 % on the 165-brand set, mostly one-letter typos of short or word-like names); it also lists the accepted residual risks.
-- **Block page is dismissible** — "Continue anyway" lets a determined user proceed (by design).
+- **Block page is dismissible** — "Open it anyway" lets a determined user proceed (by design).
 - **Stats may slightly over-count** on pages that fire multiple navigation events.
 - **Local-file scanning** requires enabling "Allow access to file URLs" for the extension.
 - **Chrome's own IDN guard** can intercept navigation to famous homoglyph domains before the content script runs (mitigated via Punycode decoding + the popup checker + a `#unmaskr-test=` demo hook).

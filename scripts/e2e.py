@@ -59,6 +59,12 @@ def main():
         flags = page.evaluate("() => [...document.querySelectorAll('a')].map(a => !!(a.querySelector('.pg-flag') || a.nextElementSibling?.classList.contains('pg-flag')))")
         ok = flags == [True, True, False, False, False, True, True]; bad += not ok
         print("ok  " if ok else "FAIL", "link badges", flags)
+        # "Go to the real PayPal", on a page that cancels every navigation it can see
+        page.goto("http://secure-paypal.xyz/"); page.wait_for_selector("#unmaskr-host", state="attached", timeout=25000); page.wait_for_timeout(900)
+        page.evaluate("() => navigation.addEventListener('navigate', e => e.cancelable && e.preventDefault())")
+        size = page.viewport_size; page.mouse.click(300, size["height"] - 40); page.wait_for_timeout(1500)
+        ok = page.url == "https://paypal.com/"; bad += not ok
+        print("ok  " if ok else "FAIL", "go to the real site ->", page.url)
         ctx.close()
     print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))
 main()

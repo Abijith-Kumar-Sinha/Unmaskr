@@ -246,6 +246,8 @@ regression assert in `scripts/test.ts`.
 | RT-40 | Trusting any company name on business services such as `onelink.me` also trusted `paypal.onelink.me`, and switched off the password-page block and the sign-in redirect check there. | An exact list of 21 addresses already in use, whose names nobody else can register. |
 | RT-41 | A harmless brand shielded a bank or payment brand in the same name (`microsoftpaypal.com`; also in v0.4). | The regulated brand is judged first. |
 | RT-42 | A genuine app link can carry another destination (`icicibank.onelink.me/x?af_r=…`). | The destination is judged, for links and for sign-in redirects. Only for the listed genuine addresses: any other wrapper is judged itself. |
+| RT-43 | Found while building the new warning screen (v0.6): a page can load its own font under any name, so a warning set in a named font could be blanked or have its letters changed. | Warning text that matters is drawn as shapes, not set in a font. |
+| RT-44 | A page can cancel navigations it can see, so "Go to the real site" could be made to do nothing. | The background worker opens the site, and only a protected brand's own address or a site the user visits often. Covered by `scripts/e2e.py`. |
 
 **Fuzzer** on the 165-brand set (5,919 attacks): **8.6 %** bypass; benign controls 0 / 394. This
 is not comparable with v0.4's 3.5 %, which ran on 79 brands. The structural attacks stay at 0 %:

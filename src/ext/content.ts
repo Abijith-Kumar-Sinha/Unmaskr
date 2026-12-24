@@ -3,6 +3,7 @@
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
 import { BRANDS, VERIFIED_TENANTS, type Brand } from '../data/brands'
+import { STAGE_CSS, animate, arrow, brandLabel, draw, el, reason, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
 // `false` in the published store build (`build:ext:store`) so the demo hook below
@@ -27,7 +28,7 @@ let pageVerdict: Verdict | null = null
 let pageWarned = false
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
-type Op = 'analyze' | 'official' | 'oauth' | 'allowed'
+type Op = 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
 async function ask(reqs: Req[]): Promise<unknown[]> {
   const key = (r: Req) => r.op + '|' + r.input
@@ -48,21 +49,17 @@ const check = async (input: string) => ((await ask([{ op: 'analyze', input }]))[
 // The official brand (by name) a host belongs to, or null.
 const official = async (host: string) => ((await ask([{ op: 'official', input: host }]))[0] as string | null)
 
-// Escape every HTML metacharacter — used for ANY value interpolated into the
-// shadow-DOM innerHTML below, so a hostile hostname/skeleton can never inject markup.
-const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
-function esc(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ESC[c])
-}
+// The big letters are drawn shapes kept in the background worker, so tabs that
+// never show a warning don't carry them. If they don't come at once, the system
+// font is used: a warning must never wait.
+const letters = () => Promise.race([
+  ask([{ op: 'letters', input: '' }]).then((r) => r[0] as Letters | null),
+  new Promise<null>((done) => setTimeout(done, 400, null)),
+])
 
-function glyphHtml(host: string): string {
-  let s = ''
-  for (const ch of host) {
-    if (ch.charCodeAt(0) > 127) s += `<span class="pg-bad">${esc(ch)}</span>`
-    else s += esc(ch)
-  }
-  return s
-}
+// Go to the brand's real site. The background does it: a hostile page can cancel
+// a navigation started inside the page (Navigation API), but not this one.
+const openReal = (b: Brand) => { chrome.runtime.sendMessage({ type: 'pg-open', host: b.domain }).catch(() => {}) }
 
 // The page's real host. A blob: page (blob:https://evil.xyz/uuid) has no
 // hostname of its own — its origin carries the site that generated it.
@@ -91,58 +88,18 @@ function blockScreen(v: Verdict, askingForSecrets = false) {
   chrome.runtime
     .sendMessage({ type: 'pg-block', host: v.host, brand: v.brand ? v.brand.name : 'a brand', score: v.score })
     .catch(() => {})
-  const brand = esc(v.brand ? v.brand.name : 'a trusted site')
-  const homo = v.homoglyphs.length
-    ? `<div class="pg-note">Disguised with ${v.homoglyphs.length} look-alike character${v.homoglyphs.length > 1 ? 's' : ''}: real address is <b>${esc(v.skeleton)}</b></div>`
-    : ''
-  const secrets = askingForSecrets ? ' <b>It is asking for your password or OTP right now.</b>' : ''
   const host = document.createElement('div')
   host.id = 'unmaskr-host'
   // Dev build only (stripped from the store build): lets the eval crawler read why.
   if (__PG_DEMO__) host.dataset.reason = `block: ${v.host} ${v.signals.map((x) => x.label).join(' + ')}`
   const sh = host.attachShadow({ mode: 'closed' })
-  sh.innerHTML = `
-  <style>
-    .wrap{position:fixed;inset:0;z-index:2147483647;
-      background:radial-gradient(900px 520px at 50% -8%, rgba(255,77,109,.20), transparent 62%), #05060a;
-      color:#eef0f6;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-      display:flex;align-items:center;justify-content:center;}
-    .card{max-width:520px;width:90%;text-align:center;padding:8px;}
-    .badge{width:66px;height:66px;margin:0 auto;border-radius:18px;display:grid;place-items:center;
-      background:#ff4d6d;color:#fff;box-shadow:0 10px 34px rgba(255,77,109,.4);}
-    .badge svg{width:34px;height:34px;}
-    h1{font-size:28px;margin:20px 0 8px;font-weight:800;letter-spacing:-.02em;}
-    .sub{font-size:14.5px;color:#b9bfd0;line-height:1.55;max-width:440px;margin:0 auto;}
-    .sub b{color:#eef0f6;}
-    .host{margin:18px auto 0;font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,monospace;font-size:17px;
-      background:#0c0d11;border:1px solid rgba(255,77,109,.6);border-radius:11px;padding:11px 15px;
-      word-break:break-all;display:inline-block;}
-    .pg-bad{color:#ff4d6d;background:rgba(255,77,109,.22);outline:1px solid rgba(255,77,109,.7);border-radius:3px;padding:0 2px;}
-    .pg-note{font-size:12.5px;color:#9aa0b2;margin-top:10px;}
-    .pg-note b{color:#4c8dff;font-family:ui-monospace,"SF Mono",Menlo,monospace;}
-    .risk{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:#b9bfd0;margin-top:12px;}
-    .dot{width:8px;height:8px;border-radius:50%;background:#ff4d6d;box-shadow:0 0 10px #ff4d6d;}
-    .btns{display:flex;gap:12px;justify-content:center;margin-top:26px;flex-wrap:wrap;}
-    button{font:inherit;font-size:14.5px;font-weight:700;border:0;border-radius:11px;padding:12px 22px;cursor:pointer;}
-    .safe{background:#4c8dff;color:#fff;}
-    .safe:hover{filter:brightness(1.08);}
-    .go{background:transparent;color:#b9bfd0;border:1px solid #2a2f3d;}
-    .go:hover{background:rgba(255,255,255,.06);color:#eef0f6;}
-    .by{margin-top:22px;font-size:11px;color:#5c6178;letter-spacing:.03em;}
-  </style>
-  <div class="wrap"><div class="card">
-    <div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.3 8 10 4.6-1.7 8-5 8-10V5l-8-3z"/><path d="M12 8.5v4.5M12 16.5h.01"/></svg></div>
-    <h1>Phishing site blocked</h1>
-    <div class="sub">This page is pretending to be <b>${brand}</b>. Entering your password, OTP or payment details here could hand them to attackers.${secrets}</div>
-    <div class="host">${glyphHtml(v.host)}</div>
-    ${homo}
-    <div class="risk"><span class="dot"></span> Risk score ${v.score}/100</div>
-    <div class="btns">
-      <button class="safe" id="pg-back">&#8592; Back to safety</button>
-      <button class="go" id="pg-go">Continue anyway (not recommended)</button>
-    </div>
-    <div class="by">Protected by Unmaskr</div>
-  </div></div>`
+  const stage = el('div', 'stage')
+  stage.setAttribute('role', 'alertdialog')
+  stage.setAttribute('aria-modal', 'true')
+  stage.tabIndex = -1
+  const style = el('style')
+  style.textContent = STAGE_CSS
+  sh.append(style, stage) // black at once; the words follow in a moment
   // The browser re-serialises cssText, so compare against what it stored.
   let wantCss = ''
   const isOpen = () => {
@@ -165,17 +122,17 @@ function blockScreen(v: Verdict, askingForSecrets = false) {
     document.documentElement.style.overflow = 'hidden'
   }
   reattach()
-  sh.getElementById('pg-back')?.addEventListener('click', () => {
+  const back = () => {
     if (history.length > 1) history.back()
     else location.assign('about:blank')
-  })
-  sh.getElementById('pg-go')?.addEventListener('click', () => {
+  }
+  const dismiss = () => {
     blockDismissed = true
     blockGuard?.disconnect()
     blockGuard = null
     host.remove()
     document.documentElement.style.overflow = ''
-  })
+  }
   // Re-inject guard: a hostile page can delete our overlay, restyle it, or close
   // its popover. Put it back unless the user chose "Continue anyway" (or paused us).
   blockDismissed = false
@@ -189,36 +146,75 @@ function blockScreen(v: Verdict, askingForSecrets = false) {
   host.addEventListener('toggle', () => {
     if (!blockDismissed && !isOpen()) reattach()
   })
+
+  const b = v.brand
+  const segs = segments(v.host, b)
+  const title = !b ? 'This site is not what it seems'
+    : v.level === 'dangerous' ? `This is not the real ${brandLabel(b)}` : `This may not be the real ${brandLabel(b)}`
+  const anyway = { label: 'Open it anyway', run: dismiss }
+  stage.setAttribute('aria-label', title)
+  void letters().then((shapes) => {
+    if (blockDismissed) return
+    unmask(stage, {
+      host: v.host, segs, title, tone: 'red', letters: shapes,
+      note: [
+        ...(askingForSecrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []),
+        `${reason(v, segs)} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim(),
+      ],
+      go: b ? { label: b.category === 'Your site' ? `Go to ${b.domain}` : `Go to the real ${b.name}`, run: () => openReal(b), opens: b.domain } : { label: 'Go back', run: back },
+      links: b ? [{ label: 'Go back', run: back }, anyway] : [anyway],
+    })
+    stage.focus({ preventScroll: true }) // take the keyboard away from the page's own fields
+  })
 }
 
 // ── 2. Warning bar (suspicious domain, or a page-level trick) ────────────
-// `html` must already be escaped by the caller.
-function topBar(html: string) {
+function topBar(title: string, text: string, real?: Brand | null) {
   if (document.getElementById('unmaskr-bar') || document.getElementById('unmaskr-host')) return
   chrome.runtime.sendMessage({ type: 'pg-warn' }).catch(() => {})
-  const el = document.createElement('div')
-  el.id = 'unmaskr-bar'
-  if (__PG_DEMO__) el.dataset.reason = 'bar: ' + html.replace(/<[^>]+>/g, '').replace(/&#39;/g, "'")
-  const sh = el.attachShadow({ mode: 'closed' })
-  sh.innerHTML = `
-  <style>
-    .bar{position:fixed;top:0;left:0;right:0;z-index:2147483646;background:#1b1608;
-      color:#f6d99a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-      display:flex;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid #4a3a12;
-      box-shadow:0 3px 14px rgba(0,0,0,.4);font-size:13.5px;}
-    .ic{color:#f0b429;flex:none;display:flex;}
-    .ic svg{width:16px;height:16px;}
-    b{color:#ffe9b8;}
-    button{margin-left:auto;font:inherit;font-size:12px;background:rgba(240,180,41,.14);
-      color:#f6d99a;border:1px solid #4a3a12;border-radius:7px;padding:6px 12px;cursor:pointer;}
-    button:hover{background:rgba(240,180,41,.24);}
-  </style>
-  <div class="bar"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
-  <span>Unmaskr: ${html}</span>
-  <button id="x">Dismiss</button></div>`
-  document.documentElement.appendChild(el)
-  sh.getElementById('x')?.addEventListener('click', () => el.remove())
+  const host = document.createElement('div')
+  host.id = 'unmaskr-bar'
+  if (__PG_DEMO__) host.dataset.reason = `bar: ${title}. ${text}`
+  const sh = host.attachShadow({ mode: 'closed' })
+  const style = el('style')
+  style.textContent = BAR_CSS
+  document.documentElement.appendChild(host)
+  void letters().then((shapes) => {
+    const h = el('h2', '', draw(title, shapes))
+    h.setAttribute('aria-label', title)
+    const bar = el('div', 'bar', el('div', 'say', h, el('p', '', text)))
+    bar.setAttribute('role', 'alert')
+    if (real) {
+      const go = el('button', 'real', `Go to ${real.domain}`, arrow())
+      go.onclick = () => openReal(real)
+      bar.append(go)
+    }
+    const x = el('button', 'quiet', 'Dismiss')
+    x.onclick = () => host.remove()
+    bar.append(x)
+    sh.append(style, bar)
+    animate(bar, { transform: ['translateY(-101%)', 'none'] }, spring(210, 17))
+    const not = h.querySelector('[data-w="not"]')
+    if (not) animate(not, { transform: ['none', 'rotate(-9deg) scale(1.12)', 'rotate(7deg) scale(1.12)', 'rotate(-3deg) scale(1.04)', 'none'] }, { duration: 620, delay: 550, easing: 'ease-in-out' })
+  })
 }
+const BAR_CSS = `
+.bar{position:fixed;top:0;left:0;right:0;z-index:2147483646;box-sizing:border-box;display:flex;align-items:center;gap:10px 26px;flex-wrap:wrap;
+  padding:16px clamp(16px,3vw,44px);background:#ffc02e;color:#1c1400;font:500 17px/1.4 system-ui,-apple-system,sans-serif;text-align:left;box-shadow:0 6px 24px rgba(40,28,0,.28)}
+.bar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100px;background:inherit}
+.say{flex:1 1 340px;min-width:0;overflow-wrap:anywhere}
+h2{margin:0;font-size:clamp(23px,2.7vw,38px);font-weight:800;line-height:1.1;letter-spacing:-.02em}
+p{margin:3px 0 0}
+.w{display:inline-block;white-space:pre;transform-origin:50% 100%}
+.w svg{display:inline-block;height:1.12em;vertical-align:-.26em;fill:currentColor;overflow:visible}
+button{font:inherit;color:inherit;cursor:pointer;border:0;margin:0}
+.real{background:#1c1400;color:#fff;border-radius:8px;padding:13px 20px;font-weight:700;display:flex;align-items:center;gap:12px}
+.arrow{height:14px;width:24px;transition:transform .4s cubic-bezier(.16,1,.3,1)}
+.real:hover .arrow{transform:translateX(5px)}
+.quiet{background:none;padding:8px 0;font-size:16px;text-decoration:underline;text-underline-offset:4px}
+button:focus-visible{outline:3px solid #1747f0;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.arrow{transition:none}}
+`
 
 // ── 3. Page-level checks ─────────────────────────────────────────────────
 // A visible field that takes a secret: password, OTP, card number, CVV, MPIN.
@@ -309,13 +305,13 @@ async function pageChecks() {
   const target = (await ask([{ op: 'oauth', input: location.href }]))[0] as string | null
   if (target === 'pg:too-long') {
     pageWarned = true
-    return topBar('this sign-in address is padded to an unusual length, a trick used to hide where it sends you. Don&#39;t approve it unless you are sure.')
+    return topBar('Be careful with this sign-in', 'Its address is unusually long, a trick used to hide where it sends you. Don’t approve it unless you are sure.')
   }
   if (target) {
     const rv = await check(unwrapRedirect(new URL(target)).href)
     if (rv && rv.level !== 'safe') {
       pageWarned = true
-      return topBar(`this sign-in will send you, and access to your account, to <b>${esc(rv.host)}</b>, which looks like a fake of <b>${esc(rv.brand?.name ?? 'a trusted site')}</b>. Don&#39;t approve it.`)
+      return topBar('Don’t approve this sign-in', `It sends you, and access to your account, to ${rv.host}, which looks like a fake of ${rv.brand?.name ?? 'a trusted site'}.`)
     }
   }
 
@@ -327,29 +323,29 @@ async function pageChecks() {
   if (offi || allowed) return
   const registrable = v?.registrable ?? host
 
-  const warn = (html: string) => {
+  const warn = (title: string, text: string, real?: Brand) => {
     pageWarned = true
-    topBar(html)
+    topBar(title, text, real)
   }
 
   // A blob: page that asks for a password: phishing kits build the login inside
   // the browser so email scanners and URL blocklists never see a server.
   if (location.protocol === 'blob:' && secrets) {
-    return warn('this login page was <b>generated inside your browser</b> (a blob: address), a trick phishing kits use to hide from scanners. Don&#39;t enter your password here.')
+    return warn('Don’t enter your password here', 'This login page was made inside your browser and has no real address, a trick used to hide fake logins.')
   }
 
   // A login that names a brand it isn't.
   if (secrets) {
     const b = brandNamed()
     if (b) {
-      return warn(`this page calls itself <b>${esc(b.name)}</b> and asks for your password, but <b>${esc(registrable || host)}</b> is not ${esc(b.name)}&#39;s site (${esc(b.domain)}).`)
+      return warn(`This may not be ${b.name}`, `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
     }
   }
 
   // A fake browser window (BitB).
   const bitb = await fakeBrowserWindow()
   if (bitb) {
-    return warn(`this page shows a <b>fake sign-in window</b> pretending to be <b>${esc(bitb.shown)}</b> (${esc(bitb.brand)}). A real sign-in opens in its own browser window with its own address bar.`)
+    return warn('This sign-in window looks fake', `It is drawn inside the page and pretends to be ${bitb.shown}. A real one opens in its own browser window.`)
   }
 
   // An embedded frame from a lookalike domain.
@@ -359,7 +355,7 @@ async function pageChecks() {
       if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.hostname === host) continue
       const fv = await check(u.hostname)
       if (fv?.level === 'dangerous') {
-        return warn(`this page embeds content from <b>${esc(fv.host)}</b>, a lookalike of ${esc(fv.brand?.name ?? 'a trusted site')}.`)
+        return warn('Part of this page looks fake', `It shows content from ${fv.host}, a lookalike of ${fv.brand?.name ?? 'a trusted site'}.`)
       }
     } catch {
       /* bad URL */
@@ -373,11 +369,11 @@ function ensureLinkStyle() {
   const st = document.createElement('style')
   st.id = 'pg-link-style'
   st.textContent = `
-    a[data-pg="danger"]{outline:2px solid #ff4d6d !important;outline-offset:1px;border-radius:3px;}
-    a[data-pg="warn"]{outline:2px dashed #f0b429 !important;outline-offset:1px;border-radius:3px;}
-    .pg-flag{display:inline-block;font-family:system-ui,-apple-system,sans-serif;font-size:10px;font-weight:700;
+    a[data-pg="danger"]{outline:2px solid #cf1230 !important;outline-offset:1px;border-radius:3px;}
+    a[data-pg="warn"]{outline:2px dashed #d99600 !important;outline-offset:1px;border-radius:3px;}
+    .pg-flag{display:inline-block;font-family:system-ui,-apple-system,sans-serif;font-size:11px;font-weight:700;
       vertical-align:super;margin-left:3px;padding:1px 5px;border-radius:6px;cursor:help;}
-    .pg-flag.d{background:#ff4d6d;color:#fff;} .pg-flag.w{background:#f0b429;color:#1a1206;}
+    .pg-flag.d{background:#cf1230;color:#fff;} .pg-flag.w{background:#ffc02e;color:#1c1400;}
   `
   document.documentElement.appendChild(st)
 }
@@ -535,7 +531,7 @@ async function run() {
   // dead-code-eliminates this entire block: the hook and its regex never reach
   // the published bundle. Even in demo builds the value is attacker-controllable,
   // so we accept it ONLY if it is a plausible hostname — never HTML, spaces or
-  // scripts (esc() also escapes at render time — defense in depth).
+  // scripts (it is also only ever drawn as text — defense in depth).
   let target = pageHost()
   let demoForced = false
   if (__PG_DEMO__) {
@@ -553,7 +549,9 @@ async function run() {
 
   if (v?.level === 'dangerous') blockScreen(v)
   else if (v && (v.level === 'suspicious' || (demoForced && v.level !== 'safe'))) {
-    topBar(`this domain looks suspicious &mdash; possibly imitating <b>${esc(v.brand ? v.brand.name : 'a trusted site')}</b>. Be careful.`)
+    const b = v.brand
+    if (b) topBar(`This may not be ${brandLabel(b)}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
+    else topBar('Be careful on this site', 'Something about its address is suspicious. Don’t enter a password or card here.')
   }
 
   // Scan links and run page checks now and again as the page grows

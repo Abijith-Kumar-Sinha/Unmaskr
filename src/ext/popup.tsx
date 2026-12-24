@@ -1,28 +1,17 @@
 /// <reference types="chrome" />
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 // Verdicts come from the background service worker (one copy of the engine).
-import type { Verdict, Level } from '../algorithms/scoring'
+import type { Verdict } from '../algorithms/scoring'
 import type { MLVerdict } from '../algorithms/mlScore'
 import type { EditOp } from '../algorithms/editDistance'
 import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, type ScoreMode, type Threat } from './storage'
+import { LETTERS } from './letters'
+import { STAGE_CSS, brandLabel, reason, segments, unmask, type Screen } from './unmask'
 import './popup.css'
 
-const META: Record<Level, { label: string; color: string; icon: string }> = {
-  safe: { label: 'Looks Safe', color: '#4c8dff', icon: '✓' },
-  suspicious: { label: 'Suspicious', color: '#f0b429', icon: '!' },
-  dangerous: { label: 'Likely Phishing', color: '#ff4d6d', icon: '⚠' },
-}
-
-/* monoline inspection mark — replaces the emoji logo */
-function Logo() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="10.5" cy="10.5" r="6.5" />
-      <path d="M15.5 15.5 L21 21" />
-    </svg>
-  )
-}
+const RED = '#ff6b81'
+const BLUE = '#6d9bff'
 
 function Popup() {
   const [tabHost, setTabHost] = useState<string | null>(null)
@@ -34,15 +23,13 @@ function Popup() {
   const [enabled, setEnabledState] = useState(true)
   const [mode, setMode] = useState<ScoreMode>('rules')
   const [allow, setAllow] = useState<string[]>([])
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     ;(async () => {
       setEnabledState(await getEnabled())
       setMode(await getScoreMode())
       setAllow(await getAllow())
-      setLearned(await trustedCount())
-      setStats(await getStats())
-      setRecent(await getRecent())
       try {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
         if (tab?.url) {
@@ -52,27 +39,29 @@ function Popup() {
       } catch {
         /* ignore */
       }
+      setReady(true)
+      setLearned(await trustedCount())
+      setStats(await getStats())
+      setRecent(await getRecent())
     })()
   }, [])
 
   const target = override ?? tabHost
   const allowSet = useMemo(() => new Set(allow), [allow])
   const [verdict, setVerdict] = useState<Verdict | null>(null)
+  const [official, setOfficial] = useState<string | null>(null)
   const [mlVerdict, setMlVerdict] = useState<MLVerdict | null>(null)
   useEffect(() => {
     let live = true
-    if (!target) {
-      setVerdict(null)
-      setMlVerdict(null)
-      return
-    }
-    const items = [{ op: 'analyze', input: target }, ...(mode === 'ml' ? [{ op: 'ml', input: target }] : [])]
+    if (!target) return
+    const items = [{ op: 'analyze', input: target }, { op: 'official', input: target }, ...(mode === 'ml' ? [{ op: 'ml', input: target }] : [])]
     chrome.runtime
       .sendMessage({ type: 'pg-engine', items })
       .then((r: unknown[] | undefined) => {
         if (!live) return
         setVerdict((r?.[0] as Verdict) ?? null)
-        setMlVerdict(mode === 'ml' ? ((r?.[1] as MLVerdict) ?? null) : null)
+        setOfficial((r?.[1] as string) ?? null)
+        setMlVerdict(mode === 'ml' ? ((r?.[2] as MLVerdict) ?? null) : null)
       })
       .catch(() => {})
     return () => {
@@ -80,15 +69,10 @@ function Popup() {
     }
   }, [target, mode, allow])
 
-  const reportSafe = async (registrable: string) => {
-    await addAllow(registrable)
+  const report = async (registrable: string, safe: boolean) => {
+    await (safe ? addAllow : removeAllow)(registrable)
     setAllow(await getAllow())
   }
-  const undoSafe = async (registrable: string) => {
-    await removeAllow(registrable)
-    setAllow(await getAllow())
-  }
-
   const toggle = async () => {
     const next = !enabled
     setEnabledState(next)
@@ -99,275 +83,178 @@ function Popup() {
     await setScoreMode(m)
   }
 
+  const v = target ? verdict : null
+  const allowed = !!v && allowSet.has(v.registrable)
   return (
     <div>
-      <div className="hd">
-        <div className="mark"><Logo /></div>
+      <header className="hd">
+        <span className="name">Unmaskr</span>
+        <span className="state">{enabled ? 'On' : 'Paused'}</span>
+        <button className="switch" role="switch" aria-checked={enabled} aria-label="Protection" onClick={toggle} />
+      </header>
+
+      {!enabled && <p className="paused">Paused. Websites are not being checked.</p>}
+
+      {v ? <Stage v={v} official={official} allowed={allowed} /> : ready && !target ? (
+        <div className="empty">
+          <h1>No website open here</h1>
+          <p>Open a website to check it, or paste a link below.</p>
+        </div>
+      ) : <div className="empty" />}
+
+      {v && (v.level !== 'safe' || allowed) && (
+        <div className="fp">
+          {/* A disguised domain can't be allowlisted (one mis-click must not
+              whitelist pаypal.com forever). An old entry can still be undone. */}
+          {allowed ? <><span>You marked this site as safe.</span><button className="link" onClick={() => report(v.registrable, false)}>Undo</button></>
+            : v.homoglyphs.length > 0 ? <span>It uses disguised letters, so it can’t be marked safe.</span>
+              : v.registrable ? <><span>Sure this site is fine?</span><button className="link" onClick={() => report(v.registrable, true)}>Mark it as safe</button></> : null}
+        </div>
+      )}
+
+      <form
+        className="check"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (manual.trim()) setOverride(manual.trim())
+        }}
+      >
+        <label htmlFor="link">Not sure about a link?</label>
         <div>
-          <div className="name">Unmask<span>r</span></div>
-          <div className="sub">Lookalike-domain detector</div>
-        </div>
-        <button
-          className={'switch' + (enabled ? ' on' : '')}
-          role="switch"
-          aria-checked={enabled}
-          aria-label="Toggle protection"
-          title={enabled ? 'Protection on — click to pause' : 'Protection paused — click to enable'}
-          onClick={toggle}
-        >
-          <span className="knob" />
-        </button>
-      </div>
-
-      {!enabled && (
-        <div className="paused">⏸ Protection paused — sites are not being checked.</div>
-      )}
-
-      {/* Stats dashboard */}
-      <div className="stats">
-        <Stat n={stats.blocked} l="Threats blocked" c="var(--danger)" />
-        <Stat n={stats.scanned} l="Sites scanned" c="var(--ink)" />
-        <Stat n={learned} l="Sites learned" c="var(--accent)" />
-      </div>
-
-      <div className="section">
-        <div className="lblrow">
-          <div className="lbl">{override ? 'Checked domain' : 'Current tab'}</div>
-          <div className="modeseg" role="tablist" aria-label="Scoring engine">
-            <button className={mode === 'rules' ? 'active' : ''} onClick={() => switchMode('rules')}>Rules</button>
-            <button className={mode === 'ml' ? 'active' : ''} onClick={() => switchMode('ml')}>ML</button>
-          </div>
-        </div>
-        {!target ? (
-          <div className="muted" style={{ fontSize: 13, padding: '6px 0' }}>
-            Open a website to see its safety verdict, or check any domain below.
-          </div>
-        ) : mode === 'ml' && mlVerdict ? (
-          <MLVerdictBlock v={mlVerdict} />
-        ) : verdict ? (
-          <VerdictBlock
-            v={verdict}
-            allowed={allowSet.has(verdict.registrable)}
-            onReport={() => reportSafe(verdict.registrable)}
-            onUndo={() => undoSafe(verdict.registrable)}
-          />
-        ) : null}
-      </div>
-
-      <div className="divider" />
-
-      <div className="section">
-        <div className="lbl">Check any domain</div>
-        <form
-          className="checkrow"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (manual.trim()) setOverride(manual.trim())
-          }}
-        >
-          <input value={manual} spellCheck={false} placeholder="e.g. pаypal.com" onChange={(e) => setManual(e.target.value)} />
+          <input id="link" value={manual} spellCheck={false} autoComplete="off" placeholder="Paste it here" onChange={(e) => setManual(e.target.value)} />
           <button type="submit">Check</button>
-        </form>
+        </div>
         {override && (
-          <button className="link" onClick={() => { setOverride(null); setManual('') }}>
-            ← back to current tab
-          </button>
+          <button type="button" className="link" onClick={() => { setOverride(null); setManual('') }}>Back to the open website</button>
         )}
-      </div>
+      </form>
 
-      {recent.length > 0 && (
-        <>
-          <div className="divider" />
-          <div className="section">
-            <div className="lbl">Recent threats blocked</div>
-            <ul className="recent">
-              {recent.map((t, i) => (
-                <li key={i}>
-                  <span className="rdot" />
-                  <span className="rhost mono">{t.host}</span>
-                  <span className="rbrand muted">fake {t.brand}</span>
-                </li>
-              ))}
-            </ul>
+      <details className="more">
+        <summary>Details</summary>
+        <div className="row">
+          <span>Scoring</span>
+          <div className="modeseg" role="group" aria-label="Scoring engine">
+            <button aria-pressed={mode === 'rules'} onClick={() => switchMode('rules')}>Rules</button>
+            <button aria-pressed={mode === 'ml'} onClick={() => switchMode('ml')}>ML</button>
           </div>
-        </>
-      )}
-
-      <div className="disc">
-        <span className="ic">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-          </svg>
-        </span>
-        <p>
-          <b>Unmaskr can make mistakes.</b> Treat a verdict as a heads-up, not proof — always check
-          the address bar before entering passwords or payments.
-        </p>
-      </div>
+        </div>
+        {v && (mode === 'ml' && mlVerdict ? <MLBlock v={mlVerdict} /> : <RulesBlock v={v} />)}
+        <div className="row"><span>Fakes blocked</span><b>{stats.blocked}</b></div>
+        <div className="row"><span>Sites checked</span><b>{stats.scanned}</b></div>
+        <div className="row"><span>Sites you visit often, also protected</span><b>{learned}</b></div>
+        {recent.length > 0 && (
+          <>
+            <h2>Recently blocked</h2>
+            <ul className="recent">
+              {recent.map((t, i) => <li key={i}><span>{t.host}</span><span className="muted">fake {t.brand}</span></li>)}
+            </ul>
+          </>
+        )}
+        <p className="muted">Unmaskr can make mistakes. Always check the address bar before you enter a password or pay.</p>
+      </details>
     </div>
   )
 }
 
-function Stat({ n, l, c }: { n: number; l: string; c: string }) {
-  return (
-    <div className="stat">
-      <div className="snum" style={{ color: c }}>{n}</div>
-      <div className="slab">{l}</div>
-    </div>
-  )
+function Stage({ v, official, allowed }: { v: Verdict; official: string | null; allowed: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // Replay only when the answer changes, not when a setting does.
+  const key = [v.host, v.level, v.score, official, allowed].join('|')
+  useEffect(() => {
+    const fake = v.level !== 'safe' && v.brand
+    const segs = fake ? segments(v.host, v.brand) : segments(v.host, null)
+    const s: Screen = { host: v.host, segs, letters: LETTERS, tone: 'plain', title: '', note: [] }
+    if (fake) {
+      const b = v.brand!
+      const name = brandLabel(b)
+      Object.assign(s, {
+        tone: v.level === 'dangerous' ? 'red' : 'amber',
+        title: v.level === 'dangerous' ? `This is not the real ${name}` : `This may not be the real ${name}`,
+        note: [reason(v, segs)],
+        go: {
+          label: b.category === 'Your site' ? `Go to ${b.domain}` : `Go to the real ${b.name}`,
+          run: () => { chrome.tabs.update({ url: `https://${b.domain}/` }).then(() => window.close(), () => {}) },
+        },
+      })
+    } else if (v.level !== 'safe') Object.assign(s, { tone: 'amber', title: 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
+    else if (official) Object.assign(s, { tone: 'blue', title: `This is the real ${official}`, note: ['The address is an official one.'] })
+    else if (allowed) Object.assign(s, { title: 'You marked this site as safe' })
+    else Object.assign(s, { title: 'Nothing suspicious found', note: ['It doesn’t look like a copy of any brand Unmaskr knows. Still check before you pay.'] })
+    return unmask(ref.current!, s)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return <div ref={ref} className={`stage small ${v.level === 'safe' ? 'short' : ''}`} />
 }
 
 const FRIENDLY: Record<string, string> = {
   bestSim: 'Resembles a brand',
   simUnofficial: 'Looks like a brand, not official',
-  homoglyph: 'Homoglyph disguise',
-  mixedScript: 'Mixed scripts',
+  homoglyph: 'Disguised letters',
+  mixedScript: 'Mixed alphabets',
   skelExact: 'Exact brand once un-disguised',
-  embedLure: 'Brand + lure word',
+  embedLure: 'Brand + bait word',
   subBrand: 'Brand in a sub-domain',
   subUnofficial: 'Brand sub-domain, not official',
   embedded: 'Brand inside a longer name',
-  tldSuspicious: 'Throwaway TLD',
-  lureCount: 'Urgency / lure words',
+  tldSuspicious: 'Throwaway ending',
+  lureCount: 'Urgency / bait words',
   digitRatio: 'Digits in the name',
   hyphenCount: 'Hyphens in the name',
   nearestTranspose: 'Swapped letters',
   nearestVisual: 'Digit/letter look-alike',
-  official: 'Official domain',
+  official: 'Official address',
   exactCore: 'Brand name on another domain',
   homoglyphCount: 'Disguised characters',
   sldLen: 'Name length',
   brandBeforeAt: 'Brand address before an @',
+  ngramImprob: 'Unusual mix of letters',
 }
 
-function MLVerdictBlock({ v }: { v: MLVerdict }) {
-  const m = META[v.level]
+function MLBlock({ v }: { v: MLVerdict }) {
   const top = v.contributions.filter((c) => Math.abs(c.contribution) > 0.05).slice(0, 4)
   const maxAbs = Math.max(...top.map((c) => Math.abs(c.contribution)), 0.01)
   return (
-    <div>
-      <div className="verdict" style={{ background: `${m.color}1f` }}>
-        <div className="vbadge" style={{ background: m.color }}>{m.icon}</div>
-        <div style={{ minWidth: 0 }}>
-          <div className="vlevel" style={{ color: m.color }}>{m.label}</div>
-          <div className="vhost mono muted">{v.host}</div>
-        </div>
-        <div className="vscore" style={{ color: m.color }}>
-          {Math.round(v.probability * 100)}<span style={{ fontSize: 11 }}>%</span>
-        </div>
-      </div>
-
-      <div className="lbl" style={{ marginTop: 12 }}>Why — top signals</div>
+    <>
+      <div className="row"><span>Chance it is fake</span><b>{Math.round(v.probability * 100)}%</b></div>
       <div className="contribs">
         {top.map((c, i) => {
-          const pos = c.contribution >= 0
+          const color = c.contribution >= 0 ? RED : BLUE
           return (
             <div key={i} className="contrib">
               <span className="cname">{FRIENDLY[c.feature] ?? c.feature}</span>
-              <span className="cbar">
-                <span className="cfill" style={{ width: `${(Math.abs(c.contribution) / maxAbs) * 100}%`, background: pos ? '#ff4d6d' : '#4c8dff' }} />
-              </span>
-              <span className="cval" style={{ color: pos ? '#ff4d6d' : '#4c8dff' }}>{pos ? '+' : ''}{c.contribution.toFixed(2)}</span>
+              <span className="cbar"><span style={{ width: `${(Math.abs(c.contribution) / maxAbs) * 100}%`, background: color }} /></span>
+              <span className="cval" style={{ color }}>{c.contribution >= 0 ? '+' : ''}{c.contribution.toFixed(2)}</span>
             </div>
           )
         })}
       </div>
-      <div className="muted" style={{ fontSize: 10.5, marginTop: 8 }}>
-        Logistic-regression hybrid · red pushes toward phishing, blue toward safe
-      </div>
-    </div>
+      <p className="muted">Red points to a fake, blue to a real site.</p>
+    </>
   )
 }
 
-function VerdictBlock({ v, allowed, onReport, onUndo }: { v: Verdict; allowed: boolean; onReport: () => void; onUndo: () => void }) {
-  const m = META[v.level]
+function RulesBlock({ v }: { v: Verdict }) {
   return (
-    <div>
-      <div className="verdict" style={{ background: `${m.color}1f` }}>
-        <div className="vbadge" style={{ background: m.color }}>{m.icon}</div>
-        <div style={{ minWidth: 0 }}>
-          <div className="vlevel" style={{ color: m.color }}>{m.label}</div>
-          <div className="vhost mono muted">{v.host}</div>
-        </div>
-        <div className="vscore" style={{ color: m.color }}>{v.score}</div>
-      </div>
-
-      {v.brand && (
-        <div className="brandline">
-          {v.level === 'safe' ? 'Matches' : 'Looks like'} <b>{v.brand.name}</b>{' '}
-          <span className="muted mono" style={{ fontSize: 11 }}>({v.brand.domain})</span>
-        </div>
-      )}
-
-      {v.homoglyphs.length > 0 && (
-        <div className="reveal">
-          <div className="disguise mono">
-            {[...v.host].map((ch, i) => (
-              <span key={i} className={ch.charCodeAt(0) > 127 ? 'bad' : ''}>{ch}</span>
-            ))}
-          </div>
-          <div className="truth">
-            <span>real form</span>
-            <span aria-hidden="true">→</span>
-            <span className="real mono">{v.skeleton}</span>
-          </div>
-        </div>
-      )}
-
-      {v.brand && v.trace.length > 0 && v.level !== 'safe' && (
-        <Alignment trace={v.trace} brand={v.brand.core} />
-      )}
-
+    <>
+      <div className="row"><span>Risk score</span><b>{v.score} / 100</b></div>
+      {v.brand && v.trace.length > 0 && v.level !== 'safe' && <Alignment trace={v.trace} brand={v.brand.core} />}
       <ul className="sigs">
-        {v.signals.slice(0, 3).map((s, i) => (
-          <li key={i} className="sig">
-            <div className="t">{s.label}</div>
-            <div className="d">{s.detail}</div>
-          </li>
-        ))}
+        {v.signals.slice(0, 4).map((s, i) => <li key={i}><b>{s.label}</b><span className="muted">{s.detail}</span></li>)}
       </ul>
-
-      {v.homoglyphs.length > 0 ? (
-        // A disguised domain can't be allowlisted (one mis-click must not
-        // whitelist pаypal.com forever). Still let the user undo an old entry.
-        <div className="fpnote">
-          <span>Uses disguised characters, so it can&apos;t be marked safe.</span>
-          {allowed && <button className="link" onClick={onUndo}>Remove from safe list</button>}
-        </div>
-      ) : allowed ? (
-        <div className="fpnote">
-          <span>You marked this site as safe.</span>
-          <button className="link" onClick={onUndo}>Undo</button>
-        </div>
-      ) : v.level !== 'safe' ? (
-        <button className="report" onClick={onReport}>
-          Not a phishing site? Report it as safe
-        </button>
-      ) : null}
-    </div>
+    </>
   )
 }
 
 function Alignment({ trace, brand }: { trace: EditOp[]; brand: string }) {
-  const col = (op: EditOp) => {
-    if (op.type === 'match') return '#4c8dff'
-    if (op.type === 'sub') return op.kind === 'visual' ? '#f0b429' : op.kind === 'keyboard' ? '#fb923c' : '#ff4d6d'
-    return '#8b91a3'
-  }
+  const col = (op: EditOp) => (op.type === 'match' ? BLUE : op.type === 'sub' ? (op.kind === 'visual' ? '#ffc02e' : RED) : '#a4abba')
   return (
-    <div className="align">
-      <div className="alabel muted">vs “{brand}”</div>
-      <div className="arow mono">
-        {trace.map((op, i) => (
-          <div key={i} className="acol">
-            <span style={{ color: col(op) }}>{op.a ?? '–'}</span>
-            <span className="aline" style={{ background: col(op) }} />
-            <span className="muted">{op.b ?? '–'}</span>
-          </div>
-        ))}
-      </div>
+    <div className="arow" role="img" aria-label={`Compared letter by letter with ${brand}`}>
+      {trace.map((op, i) => (
+        <span key={i} style={{ color: col(op) }}>{op.a ?? '–'}<i />{op.b ?? '–'}</span>
+      ))}
     </div>
   )
 }
 
+document.head.append(Object.assign(document.createElement('style'), { textContent: STAGE_CSS }))
 createRoot(document.getElementById('root')!).render(<Popup />)

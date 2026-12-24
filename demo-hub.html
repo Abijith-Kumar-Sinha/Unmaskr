@@ -79,7 +79,7 @@
     <a class="chip warn" target="_blank" rel="noopener" href="demo.html#unmaskr-test=paypa1.com">PayPal typo<small>paypa1.com · warning bar</small></a>
     <a class="chip warn" target="_blank" rel="noopener" href="demo.html#unmaskr-test=rnicrosoft.com">“rn” → “m” trick<small>rnicrosoft.com · warning bar</small></a>
   </div>
-  <p class="note">Use “Back to safety” / “Dismiss” to leave a block screen or bar.</p>
+  <p class="note">Use “Go back” / “Dismiss” to leave a block screen or bar.</p>
 
   <!-- ───────────────────────────── 2. Red-team fixes ───────────────────────────── -->
   <h2>2 · What the VAPT red-team found and fixed (v0.3.0)</h2>
@@ -112,10 +112,10 @@
   </table>
 
   <!-- ───────────────────────────── 3. Popup checker ───────────────────────────── -->
-  <h2>3 · Try these in the popup's “Check any domain” box</h2>
+  <h2>3 · Try these in the popup's “Not sure about a link?” box</h2>
   <div class="card copyrow" id="copyrows">
     <code>pаypal.com</code><button data-copy="pаypal.com">Copy</button>
-    <div class="exp">Cyrillic “а” → <b class="bad">Likely phishing, 85</b>. Notice there is no “Report as safe” button: a disguised domain can't be whitelisted by a mis-click (RT-08).</div>
+    <div class="exp">Cyrillic “а” → <b class="bad">Likely phishing, 85</b>. Notice there is no “Mark it as safe” button: a disguised domain can't be whitelisted by a mis-click (RT-08).</div>
     <code>https://hdfcbank.com@secure-check.xyz/login</code><button data-copy="https://hdfcbank.com@secure-check.xyz/login">Copy</button>
     <div class="exp">The “@” username trick → <b class="bad">Likely phishing, 92</b>: it really goes to secure-check.xyz (RT-01).</div>
     <code>paytm-upi.com</code><button data-copy="paytm-upi.com">Copy</button>

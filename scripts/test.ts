@@ -1,5 +1,6 @@
 import { analyze, officialBrandOf, oauthRedirectTarget, parseHost } from '../src/algorithms/scoring'
 import { predictML } from '../src/algorithms/mlScore'
+import { segments } from '../src/ext/unmask'
 
 const cases = [
   'paypal.com', // legit
@@ -146,3 +147,20 @@ for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.c
 // Ordinary words and names that only look close.
 for (const d of ['pineapple.com', 'cloud.kg', 'revolutionrace.nl', 'golfbooking.net', 'purchase.org', 'telegraf.al', 'amazonialodge.com', 'capitalonetravel.com', 'xn--e1aybc.xn--p1acf']) expect(d, 'safe', 'v0.5 ordinary name')
 console.log('red-team regressions: all OK')
+
+// What the block screen reveals: [what it looks like>what it is].
+for (const [host, want] of Object.entries({
+  'paypa1.com': 'paypa[l>1].com', 'g00gle-login.com': 'g[oo>00]gle[>-login].com', 'secure-paypal.xyz': '[>secure-]paypal[.com>.xyz]',
+  'xn--pypal-4ve.com': 'p[a>а]ypal.com', 'paypal.com.account-check.xyz': 'paypal.com[>.account-check.xyz]', 'rnicrosoft.com': '[m>rn]icrosoft.com',
+  'gogle.com': 'g[o>]ogle.com', 'faacebook.com': 'f[>a]acebook.com', 'appleid-login.vercel.app': 'apple[.com>id-login.vercel.app]', 'www.paypal.bond': 'paypal[.com>.bond]',
+})) {
+  const v = analyze(host)
+  const got = segments(v.host, v.brand).map((s) => (typeof s === 'string' ? s : `[${s.m}>${s.t}]`)).join('')
+  if (got !== want) throw new Error(`reveal ${host}: ${got}, expected ${want}`)
+}
+{ // A padded address is shortened, but its real end always stays visible.
+  const v = analyze('paypal.com.' + 'secure-login-'.repeat(15) + 'x.evil-site.xyz')
+  const s = segments(v.host, v.brand).map((x) => (typeof x === 'string' ? x : x.t)).join('')
+  if (s.length > 45 || !s.endsWith('evil-site.xyz')) throw new Error('reveal: padding hides the real end: ' + s)
+}
+console.log('reveal: all OK')

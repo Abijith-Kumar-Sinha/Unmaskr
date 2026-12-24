@@ -1,7 +1,9 @@
 /// <reference types="chrome" />
 import { analyze, officialBrandOf, oauthRedirectTarget, parseHost, type Level } from '../algorithms/scoring'
 import { predictML } from '../algorithms/mlScore'
+import { BRANDS } from '../data/brands'
 import { setPopularList } from '../algorithms/popular'
+import { LETTERS } from './letters'
 import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, ENABLED_KEY } from './storage'
 
 const BADGE: Record<Level, { text: string; color: string }> = {
@@ -136,6 +138,17 @@ chrome.storage.onChanged.addListener((changes, area) => {
     .catch(() => {})
 })
 
+// "Go to the real PayPal" on a warning. Only ever opens a protected brand's own
+// address or a site you visit often, and only in the tab that asked.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type !== 'pg-open' || sender.id !== chrome.runtime.id || sender.tab?.id == null || typeof msg.host !== 'string') return
+  const tabId = sender.tab.id
+  const host = msg.host as string
+  context().then(({ trusted }) => {
+    if (BRANDS.some((b) => b.domain === host) || trusted.some((b) => b.domain === host)) return chrome.tabs.update(tabId, { url: `https://${host}/` })
+  }).catch(() => {})
+})
+
 // ── Engine RPC for content scripts ───────────────────────────────────────
 // The detection engine (confusables table, Public Suffix List, popularity
 // filter) is loaded once here instead of into every tab. Content scripts send a
@@ -192,6 +205,7 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
     case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
     case 'allowed': return ctx.allow.has(parseHost(input).registrable)
     case 'ml': res = predictML(input); break
+    case 'letters': return LETTERS // the block screen's drawn letters
     default: return null
   }
   if (verdicts.size >= MAX_CACHED) verdicts.delete(verdicts.keys().next().value as string) // drop oldest

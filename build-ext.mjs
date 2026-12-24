@@ -22,7 +22,8 @@ await esbuild.build({
   format: 'iife',
   target: 'chrome110',
   jsx: 'automatic',
-  loader: { '.css': 'css' },
+  loader: { '.css': 'css', '.woff': 'copy' },
+  assetNames: '[name]',
   define: {
     'process.env.NODE_ENV': '"production"',
     __PG_DEMO__: JSON.stringify(!STORE),
@@ -48,6 +49,7 @@ writeFileSync(`${OUT}/popular.txt`, popList)
 
 cpSync('src/ext/manifest.json', `${OUT}/manifest.json`)
 cpSync('src/ext/popup.html', `${OUT}/popup.html`)
+cpSync('src/ext/fonts/OFL.txt', `${OUT}/OFL.txt`)
 cpSync('icons', `${OUT}/icons`, { recursive: true })
 
 console.log(

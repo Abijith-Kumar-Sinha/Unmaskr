@@ -40,7 +40,7 @@ looks at, what it stores, and what it does **not** do.
   look-alikes of the sites *you* use.
 - **Local stats** (sites scanned, threats blocked, recent threats) and your settings
   (on/off, scoring mode) — also stored locally.
-- **Sites you report as safe** ("Report it as safe" in the popup), so Unmaskr stops
+- **Sites you report as safe** ("Mark it as safe" in the popup), so Unmaskr stops
   flagging them — stored locally, removable with Undo.
 - This data **never leaves your device.** It is not synced, transmitted, or backed up
   by Unmaskr.
