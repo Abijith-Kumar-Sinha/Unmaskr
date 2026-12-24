@@ -10,8 +10,9 @@ export const TRUST_THRESHOLD = 3
 const MAX_TRACKED = 300
 
 interface Visit {
-  count: number
+  count: number // days it was opened, not page loads
   sld: string
+  day?: number
 }
 type Visits = Record<string, Visit>
 
@@ -28,6 +29,10 @@ export async function recordVisit(registrable: string, sld: string): Promise<voi
   if (!registrable || !sld || sld.length < 4) return
   const v = await getVisits()
   const cur = v[registrable] ?? { count: 0, sld }
+  // Once a day at most: a page that reloads itself must not become a learned site.
+  const today = Math.floor(Date.now() / 86_400_000)
+  if (cur.day === today) return
+  cur.day = today
   cur.count = Math.min(cur.count + 1, 999)
   cur.sld = sld
   v[registrable] = cur

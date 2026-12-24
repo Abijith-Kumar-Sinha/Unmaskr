@@ -3,7 +3,7 @@
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
 import { BRANDS, VERIFIED_TENANTS, type Brand } from '../data/brands'
-import { STAGE_CSS, animate, arrow, brandLabel, draw, el, reason, segments, spring, unmask, type Letters } from './unmask'
+import { STAGE_CSS, animate, arrow, draw, el, learned, reason, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
 // `false` in the published store build (`build:ext:store`) so the demo hook below
@@ -21,9 +21,6 @@ declare const __PG_DEMO__: boolean
 //     brand's address but goes elsewhere -> flagged inline before you click.
 
 const cache = new Map<string, unknown>()
-// Re-inject guard state for the block screen (see blockScreen).
-let blockGuard: MutationObserver | null = null
-let blockDismissed = false
 let pageVerdict: Verdict | null = null
 let pageWarned = false
 
@@ -72,18 +69,53 @@ function pageHost(): string {
   }
 }
 
-// ── 1. Full-screen block screen ──────────────────────────────────────────
-// Hardened against a hostile page (RT-11): it lives in the browser's top layer
-// (popover), so no z-index can cover it; its box styles are inline !important,
-// so page CSS can't hide it; and a guard puts it back if the page removes it
-// or tampers with its attributes.
-const HOST_CSS = 'all:initial!important;position:fixed!important;inset:0!important;display:block!important;' +
-  'visibility:visible!important;opacity:1!important;width:100vw!important;height:100vh!important;' +
-  'max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;' +
-  'border:0!important;background:transparent!important;z-index:2147483647!important;overflow:hidden!important'
+// ── Keeping a warning on screen ──────────────────────────────────────────
+// Hardened against a hostile page (RT-11, RT-46): a warning lives in the
+// browser's top layer (popover), so no z-index, opacity or filter on the page
+// can hide it; its box styles are inline !important, so page CSS can't either;
+// the page's own zoom is undone; and a guard puts it back if the page removes
+// it, closes it or changes its attributes. Remove it with unpin().
+// (Ask this map, never the page, whether a warning is up: a page can own an
+// element with our id.)
+const pinned = new Map<string, () => void>()
+const unpin = (id: string) => { pinned.get(id)?.(); pinned.delete(id) }
 
+function pin(host: HTMLElement, box: string) {
+  const root = document.documentElement
+  let want = ''
+  const isOpen = () => {
+    try {
+      return host.matches(':popover-open')
+    } catch {
+      return true // no popover support: nothing to re-open
+    }
+  }
+  const put = () => {
+    if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual')
+    const zoom = (root as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
+    host.style.cssText = 'all:initial;direction:ltr;position:fixed;display:block;visibility:visible;opacity:1;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;z-index:2147483647;'
+      .concat(box, `zoom:${1 / zoom};`).replaceAll(';', '!important;')
+    want = host.style.cssText // the browser re-serialises it, so compare with what it stored
+    if (!host.isConnected) root.appendChild(host)
+    try {
+      if (!isOpen()) host.showPopover()
+    } catch {
+      /* no popover support: the inline z-index still applies */
+    }
+  }
+  const guard = new MutationObserver(() => {
+    if (!host.isConnected || host.style.cssText !== want || !isOpen()) put()
+  })
+  put()
+  guard.observe(root, { childList: true })
+  guard.observe(host, { attributes: true })
+  host.addEventListener('toggle', () => { if (pinned.has(host.id) && !isOpen()) put() })
+  pinned.set(host.id, () => { guard.disconnect(); host.remove() })
+}
+
+// ── 1. Full-screen block screen ──────────────────────────────────────────
 function blockScreen(v: Verdict, askingForSecrets = false) {
-  if (document.getElementById('unmaskr-host')) return
+  if (pinned.has('unmaskr-host')) return
   // Tell the background a block was actually shown, so "Threats blocked" counts it.
   chrome.runtime
     .sendMessage({ type: 'pg-block', host: v.host, brand: v.brand ? v.brand.name : 'a brand', score: v.score })
@@ -100,68 +132,32 @@ function blockScreen(v: Verdict, askingForSecrets = false) {
   const style = el('style')
   style.textContent = STAGE_CSS
   sh.append(style, stage) // black at once; the words follow in a moment
-  // The browser re-serialises cssText, so compare against what it stored.
-  let wantCss = ''
-  const isOpen = () => {
-    try {
-      return host.matches(':popover-open')
-    } catch {
-      return true // no popover support: nothing to re-open
-    }
-  }
-  const reattach = () => {
-    if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual')
-    host.style.cssText = HOST_CSS
-    wantCss = host.style.cssText
-    if (!host.isConnected) document.documentElement.appendChild(host)
-    try {
-      if (!isOpen()) host.showPopover()
-    } catch {
-      /* no popover support: inline z-index still applies */
-    }
-    document.documentElement.style.overflow = 'hidden'
-  }
-  reattach()
+  pin(host, 'inset:0;width:100vw;height:100vh;overflow:hidden;')
+  document.documentElement.style.overflow = 'hidden'
   const back = () => {
     if (history.length > 1) history.back()
     else location.assign('about:blank')
   }
   const dismiss = () => {
-    blockDismissed = true
-    blockGuard?.disconnect()
-    blockGuard = null
-    host.remove()
+    unpin('unmaskr-host')
     document.documentElement.style.overflow = ''
   }
-  // Re-inject guard: a hostile page can delete our overlay, restyle it, or close
-  // its popover. Put it back unless the user chose "Continue anyway" (or paused us).
-  blockDismissed = false
-  blockGuard?.disconnect()
-  blockGuard = new MutationObserver(() => {
-    if (blockDismissed) return
-    if (!host.isConnected || host.style.cssText !== wantCss || !isOpen()) reattach()
-  })
-  blockGuard.observe(document.documentElement, { childList: true })
-  blockGuard.observe(host, { attributes: true })
-  host.addEventListener('toggle', () => {
-    if (!blockDismissed && !isOpen()) reattach()
-  })
 
-  const b = v.brand
-  const segs = segments(v.host, b)
+  const segs = segments(v.host, v.brand)
+  const b = learned(v.brand) ? null : v.brand
   const title = !b ? 'This site is not what it seems'
-    : v.level === 'dangerous' ? `This is not the real ${brandLabel(b)}` : `This may not be the real ${brandLabel(b)}`
+    : v.level === 'dangerous' ? `This is not the real ${b.name}` : `This may not be the real ${b.name}`
   const anyway = { label: 'Open it anyway', run: dismiss }
   stage.setAttribute('aria-label', title)
   void letters().then((shapes) => {
-    if (blockDismissed) return
+    if (!pinned.has('unmaskr-host')) return
     unmask(stage, {
       host: v.host, segs, title, tone: 'red', letters: shapes,
       note: [
         ...(askingForSecrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []),
         `${reason(v, segs)} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim(),
       ],
-      go: b ? { label: b.category === 'Your site' ? `Go to ${b.domain}` : `Go to the real ${b.name}`, run: () => openReal(b), opens: b.domain } : { label: 'Go back', run: back },
+      go: b ? { label: `Go to the real ${b.name}`, run: () => openReal(b), opens: b.domain } : { label: 'Go back', run: back },
       links: b ? [{ label: 'Go back', run: back }, anyway] : [anyway],
     })
     stage.focus({ preventScroll: true }) // take the keyboard away from the page's own fields
@@ -170,7 +166,7 @@ function blockScreen(v: Verdict, askingForSecrets = false) {
 
 // ── 2. Warning bar (suspicious domain, or a page-level trick) ────────────
 function topBar(title: string, text: string, real?: Brand | null) {
-  if (document.getElementById('unmaskr-bar') || document.getElementById('unmaskr-host')) return
+  if (pinned.size) return
   chrome.runtime.sendMessage({ type: 'pg-warn' }).catch(() => {})
   const host = document.createElement('div')
   host.id = 'unmaskr-bar'
@@ -178,7 +174,7 @@ function topBar(title: string, text: string, real?: Brand | null) {
   const sh = host.attachShadow({ mode: 'closed' })
   const style = el('style')
   style.textContent = BAR_CSS
-  document.documentElement.appendChild(host)
+  pin(host, 'inset:0 0 auto 0;')
   void letters().then((shapes) => {
     const h = el('h2', '', draw(title, shapes))
     h.setAttribute('aria-label', title)
@@ -190,7 +186,7 @@ function topBar(title: string, text: string, real?: Brand | null) {
       bar.append(go)
     }
     const x = el('button', 'quiet', 'Dismiss')
-    x.onclick = () => host.remove()
+    x.onclick = () => unpin('unmaskr-bar')
     bar.append(x)
     sh.append(style, bar)
     animate(bar, { transform: ['translateY(-101%)', 'none'] }, spring(210, 17))
@@ -287,14 +283,14 @@ async function fakeBrowserWindow(): Promise<{ shown: string; brand: string } | n
 }
 
 async function pageChecks() {
-  if (pageWarned || document.getElementById('unmaskr-host')) return
+  if (pageWarned || pinned.has('unmaskr-host')) return
   const v = pageVerdict
   const host = pageHost()
   const secrets = askingForSecrets()
 
   // Suspicious domain + a live password/OTP field → escalate to a block.
   if (v && v.level === 'suspicious' && secrets) {
-    document.getElementById('unmaskr-bar')?.remove()
+    unpin('unmaskr-bar')
     pageWarned = true
     return blockScreen(v, true)
   }
@@ -504,11 +500,7 @@ async function isEnabled(): Promise<boolean> {
 
 // Remove everything Unmaskr injected (used when the user pauses protection).
 function teardown() {
-  blockDismissed = true
-  blockGuard?.disconnect()
-  blockGuard = null
-  document.getElementById('unmaskr-host')?.remove()
-  document.getElementById('unmaskr-bar')?.remove()
+  for (const id of [...pinned.keys()]) unpin(id)
   document.documentElement.style.overflow = ''
   document.querySelectorAll('.pg-flag').forEach((e) => e.remove())
   document.querySelectorAll<HTMLAnchorElement>('a[data-pg], a[data-pg-seen]').forEach((a) => {
@@ -550,7 +542,8 @@ async function run() {
   if (v?.level === 'dangerous') blockScreen(v)
   else if (v && (v.level === 'suspicious' || (demoForced && v.level !== 'safe'))) {
     const b = v.brand
-    if (b) topBar(`This may not be ${brandLabel(b)}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
+    if (b && learned(b)) topBar('Check this address', `${v.host} looks like ${b.domain}, a site you visit often. Make sure it is the one you meant.`)
+    else if (b) topBar(`This may not be ${b.name}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
     else topBar('Be careful on this site', 'Something about its address is suspicious. Don’t enter a password or card here.')
   }
 

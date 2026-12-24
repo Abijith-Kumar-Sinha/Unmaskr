@@ -248,6 +248,9 @@ regression assert in `scripts/test.ts`.
 | RT-42 | A genuine app link can carry another destination (`icicibank.onelink.me/x?af_r=…`). | The destination is judged, for links and for sign-in redirects. Only for the listed genuine addresses: any other wrapper is judged itself. |
 | RT-43 | Found while building the new warning screen (v0.6): a page can load its own font under any name, so a warning set in a named font could be blanked or have its letters changed. | Warning text that matters is drawn as shapes, not set in a font. |
 | RT-44 | A page can cancel navigations it can see, so "Go to the real site" could be made to do nothing. | The background worker opens the site, and only a protected brand's own address or a site the user visits often. Covered by `scripts/e2e.py`. |
+| RT-45 | A page that reloads itself was "learned" after three loads, and v0.6 would then have offered it as the real site. | A site counts once a day at most, and a learned site is never called real or offered as a destination: only brands on our own list are. |
+| RT-46 | CSS custom properties, `zoom`, text direction and inherited styles cross into a shadow tree, and the yellow bar was not in the top layer. A page could blow the block screen up, reverse its words or hide the bar. | No custom property is read, page zoom is undone, direction is fixed, and the bar now shares the block screen's top-layer guard. |
+| RT-47 | A page containing its own element with the id `unmaskr-host` switched every warning off, because the script took it for our own. | The script keeps its own record of what it has shown and never asks the page. |
 
 **Fuzzer** on the 165-brand set (5,919 attacks): **8.6 %** bypass; benign controls 0 / 394. This
 is not comparable with v0.4's 3.5 %, which ran on 79 brands. The structural attacks stay at 0 %:

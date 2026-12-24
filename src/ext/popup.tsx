@@ -7,7 +7,7 @@ import type { MLVerdict } from '../algorithms/mlScore'
 import type { EditOp } from '../algorithms/editDistance'
 import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, type ScoreMode, type Threat } from './storage'
 import { LETTERS } from './letters'
-import { STAGE_CSS, brandLabel, reason, segments, unmask, type Screen } from './unmask'
+import { STAGE_CSS, learned, reason, segments, unmask, type Screen } from './unmask'
 import './popup.css'
 
 const RED = '#ff6b81'
@@ -166,13 +166,12 @@ function Stage({ v, official, allowed }: { v: Verdict; official: string | null; 
     const s: Screen = { host: v.host, segs, letters: LETTERS, tone: 'plain', title: '', note: [] }
     if (fake) {
       const b = v.brand!
-      const name = brandLabel(b)
       Object.assign(s, {
         tone: v.level === 'dangerous' ? 'red' : 'amber',
-        title: v.level === 'dangerous' ? `This is not the real ${name}` : `This may not be the real ${name}`,
+        title: learned(b) ? 'Check this address' : `This ${v.level === 'dangerous' ? 'is not' : 'may not be'} the real ${b.name}`,
         note: [reason(v, segs)],
-        go: {
-          label: b.category === 'Your site' ? `Go to ${b.domain}` : `Go to the real ${b.name}`,
+        go: learned(b) ? undefined : {
+          label: `Go to the real ${b.name}`,
           run: () => { chrome.tabs.update({ url: `https://${b.domain}/` }).then(() => window.close(), () => {}) },
         },
       })

@@ -138,15 +138,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
     .catch(() => {})
 })
 
-// "Go to the real PayPal" on a warning. Only ever opens a protected brand's own
-// address or a site you visit often, and only in the tab that asked.
+// "Go to the real PayPal" on a warning. Only ever opens the address of a brand on
+// our own list (never a learned site), and only in the tab that asked.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type !== 'pg-open' || sender.id !== chrome.runtime.id || sender.tab?.id == null || typeof msg.host !== 'string') return
-  const tabId = sender.tab.id
-  const host = msg.host as string
-  context().then(({ trusted }) => {
-    if (BRANDS.some((b) => b.domain === host) || trusted.some((b) => b.domain === host)) return chrome.tabs.update(tabId, { url: `https://${host}/` })
-  }).catch(() => {})
+  if (BRANDS.some((b) => b.domain === msg.host)) chrome.tabs.update(sender.tab.id, { url: `https://${msg.host}/` }).catch(() => {})
 })
 
 // ── Engine RPC for content scripts ───────────────────────────────────────

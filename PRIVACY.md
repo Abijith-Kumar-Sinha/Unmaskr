@@ -60,7 +60,7 @@ looks at, what it stores, and what it does **not** do.
   read each page's address (and the addresses of links on it) to check for look-alikes
   in real time. This access is used *only* for on-device detection; no page data is
   transmitted. Unmaskr does **not** request the `tabs` permission.
-- **`storage`** — to keep your local visit counts, stats, and settings on your device.
+- **`storage`** — to keep your local visit counts (at most one per site per day), stats, and settings on your device.
 
 ## Your control
 

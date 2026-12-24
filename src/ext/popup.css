@@ -26,7 +26,7 @@ button{ cursor:pointer; }
 .switch[aria-checked=true]::after{ translate:16px; }
 .paused{ background:#ffc02e; color:#1c1400; padding:10px 18px; font-weight:600; }
 
-.stage.small{ height:292px; }
+.stage.small{ height:292px; font-family:var(--txt); }
 .stage.small.short,.empty{ height:204px; }
 .empty{ padding:20px 18px; }
 .empty h1{ font-size:24px; font-weight:750; line-height:1.15; letter-spacing:-.02em; margin-bottom:8px; }

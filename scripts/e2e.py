@@ -65,6 +65,16 @@ def main():
         size = page.viewport_size; page.mouse.click(300, size["height"] - 40); page.wait_for_timeout(1500)
         ok = page.url == "https://paypal.com/"; bad += not ok
         print("ok  " if ok else "FAIL", "go to the real site ->", page.url)
+        # RT-45: a site "learned" by being opened often is never offered as the real one
+        sw.evaluate("() => chrome.storage.local.set({pg_visits: {'sunnydale-bank.com': {count: 9, sld: 'sunnydale-bank'}}})")
+        page.goto("http://sunnyda1e-bank.com/"); page.wait_for_timeout(1500); got = page.evaluate(SEEN)
+        ok = "Check this address" in got and "real" not in got; bad += not ok
+        print("ok  " if ok else "FAIL", "learned site is not called real:", got[:110])
+        page.goto("http://reload-me.com/"); page.wait_for_timeout(500)
+        for _ in range(4): page.reload(); page.wait_for_timeout(250)
+        n = sw.evaluate("async () => (await chrome.storage.local.get('pg_visits')).pg_visits['reload-me.com']?.count")
+        ok = n == 1; bad += not ok
+        print("ok  " if ok else "FAIL", "five loads in a day count as", n)
         ctx.close()
     print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))
 main()

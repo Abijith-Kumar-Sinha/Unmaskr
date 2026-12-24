@@ -83,8 +83,10 @@ export function segments(host: string, brand: Pick<Brand, 'core' | 'domain'> | n
   return merged.map((s) => (typeof s === 'string' ? s : { m: s.m, t: clip(s.t) }))
 }
 
-/** "PayPal", or the address itself for a site the user visits often. */
-export const brandLabel = (b: Brand) => (b.category === 'Your site' ? b.domain : b.name)
+/** A site the user visits often, not a brand from our list. A page can get itself
+ *  learned by being opened again and again, so never call one "the real site" or
+ *  offer to open it: only say what this address resembles. */
+export const learned = (b: Brand | null) => b?.category === 'Your site'
 
 /** One plain sentence on what gives the address away. */
 export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand'>, segs: Seg[]): string {
@@ -94,6 +96,7 @@ export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand'>, segs: Seg[]): s
   if (runs.length === 1 && runs[0].m.length === 1 && runs[0].t.length === 1) {
     return `That is ${/\d/.test(runs[0].t) ? 'the number' : 'the letter'} ${runs[0].t}, not the letter ${runs[0].m}.`
   }
+  if (learned(v.brand)) return `It looks like ${v.brand!.domain}, a site you visit often. Check which one you meant.`
   return v.brand ? `The real address is ${v.brand.domain}.` : ''
 }
 
@@ -172,7 +175,7 @@ export function animate(e: Element, frames: Keyframe[] | PropertyIndexedKeyframe
 
 export const STAGE_CSS = `
 .stage{--pad:clamp(18px,4.6vw,72px);position:relative;display:flex;flex-direction:column;overflow:hidden;width:100%;height:100%;
-  background:#000;color:#fff;font:500 16px/1.45 var(--txt,system-ui,-apple-system,sans-serif);text-align:left;box-sizing:border-box;outline:none}
+  background:#000;color:#fff;font:500 16px/1.45 system-ui,-apple-system,sans-serif;text-align:left;box-sizing:border-box;outline:none}
 .stage *{box-sizing:border-box}
 .stage.small{--pad:18px}
 .stage .flood{position:absolute;inset:0;clip-path:circle(0px)}
