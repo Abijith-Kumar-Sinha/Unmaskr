@@ -80,10 +80,12 @@ export function scriptOf(ch: string): string {
 // for UTS #39 mixed-script detection.
 export function letterScriptsOf(label: string): Set<string> {
   const scripts = new Set<string>()
+  let kana = false // was the last letter Japanese?
   for (const ch of label.normalize('NFD')) {
     if (/\p{M}/u.test(ch)) continue // combining diacritical mark
     if (!/\p{L}/u.test(ch)) continue // digit / hyphen / punctuation
-    if (ch === 'ー' && scripts.has('CJK')) continue // the long-vowel mark in コーヒー; after a Latin letter it is a fake dash
+    if (ch === 'ー' && kana) continue // the long-vowel mark in コーヒー; after a Latin letter it is a fake dash
+    kana = /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(ch)
     scripts.add(scriptOf(ch))
   }
   return scripts
@@ -440,6 +442,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     (w) => sldSkel.includes(w) || subdomains.some((s) => skel(s).includes(w)),
   )
 
+  const asToken = !!tokenBrand && !officialByDomain && (lure.length > 0 || tldSuspicious)
   // Finalise the homoglyph verdict (see confusable-character analysis above): a
   // mixed-script label is always an attack; a confusable fold counts only when
   // the de-confused label resembles a protected brand (exact skeleton match,
@@ -483,6 +486,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       distance: 0, trace: [], homoglyphs: [], ops,
       signals: [/^(?:bank|fin)\./.test(tld)
         ? { label: 'Verified bank domain', detail: `Only banks and regulated financial firms can register names under .${tld} (RBI / IDRBT), so ${registrable} is not a lookalike.`, weight: 0 }
+        : /^(?:sbi|statebank)$/.test(tld) ? { label: 'Verified bank domain', detail: `.${tld} belongs to State Bank of India, so ${registrable} is not a lookalike.`, weight: 0 }
         : { label: 'Verified government domain', detail: `Only government offices can register names under .${tld}, so ${registrable} is not a lookalike.`, weight: 0 }],
     }
   }
@@ -643,12 +647,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       add(asWord && !corroborated ? 'Brand name combined with other words' : 'Brand hidden in a longer name',
         `'${b.core}' (${b.name}) is embedded inside '${sld}', which is not the official ${b.domain}.`, corroborated ? 0.4 : 0.32)
     }
-  } else if (tokenBrand && !officialByDomain && (lure.length > 0 || tldSuspicious)) {
-    // Brand used as a standalone word beside a lure / on a throwaway TLD
-    // (sbi-rewards.online). Exact-token match + corroboration keeps it precise.
-    impersonated = tokenBrand
-    add('Brand name combined with other words', `'${tokenBrand.core}' (${tokenBrand.name}) is used as a word in '${sld}', not the official ${tokenBrand.domain}.`, tldSuspicious ? 0.5 : 0.4)
-  } else if (nearest && bestDist > 0) {
+  } else if (!asToken && nearest && bestDist > 0) {
     const rr = weightedEditDistance(sldSkel, nearest.core)
     const visual = rr.trace.some((o) => o.kind === 'visual')
     const swapped = rr.trace.some((o) => o.type === 'transpose')
@@ -670,6 +669,13 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       const how = visual ? ', via a digit/letter swap' : swapped ? ', via swapped letters' : ''
       add('Look-alike of a brand', `'${sld}' is ${Math.round(bestSim * 100)}% similar to '${nearest.core}' (${nearest.name})${how}.`, visual ? 0.45 : 0.3)
     }
+  }
+  // Brand used as a standalone word beside a lure / on a throwaway TLD
+  // (sbi-rewards.online). Exact-token match + corroboration keeps it precise. Outside the
+  // chain, or the 'chase' in 'purchase' would hide the SBI in sbi-purchase-login.com.
+  if (asToken && tokenBrand && !impersonated && !subMatches.some((m) => m.pattern === tokenBrand.core)) {
+    impersonated = tokenBrand
+    add('Brand name combined with other words', `'${tokenBrand.core}' (${tokenBrand.name}) is used as a word in '${sld}', not the official ${tokenBrand.domain}.`, tldSuspicious ? 0.5 : 0.4)
   }
 
   // ── A misspelt brand as one WORD of the label (g00gle-login.xyz, faacebookcom) ──
