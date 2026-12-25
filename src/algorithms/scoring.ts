@@ -72,7 +72,6 @@ export function scriptOf(ch: string): string {
   if (c <= 127) return 'Latin'
   if (c >= 0xff00 && c <= 0xffef) return 'Full-width' // full-width 'ａ' is Script=Latin, but a disguise
   for (const [name, re] of SCRIPTS) if (re.test(ch)) return name
-  if (/[\p{scx=Hira}\p{scx=Kana}]/u.test(ch)) return 'CJK' // the long-vowel mark in コーヒー belongs to both
   return 'Unicode'
 }
 
@@ -84,14 +83,15 @@ export function letterScriptsOf(label: string): Set<string> {
   for (const ch of label.normalize('NFD')) {
     if (/\p{M}/u.test(ch)) continue // combining diacritical mark
     if (!/\p{L}/u.test(ch)) continue // digit / hyphen / punctuation
+    if (ch === 'ー' && scripts.has('CJK')) continue // the long-vowel mark in コーヒー; after a Latin letter it is a fake dash
     scripts.add(scriptOf(ch))
   }
   return scripts
 }
 
 // Endings given out only to governments, armies, treaty bodies and, where the registry
-// checks it, schools. An explicit list: go.it and edu.pl are open to anyone.
-const INSTITUTION = /^(?:gov|mil|edu|int|(?:[a-z]+\.)?(?:gov|gouv|gob|mil)\.[a-z]{2}|go\.(?:jp|kr|th|id|ke|tz|ug)|lg\.jp|ac\.(?:uk|in|jp|kr)|edu\.(?:au|in|cn|sg|hk|tw|br|tr|mx))$/
+// checks it, schools. An explicit list: go.it, edu.pl and mil.pl are open to anyone.
+const INSTITUTION = /^(?!mil\.pl$)(?:gov|mil|edu|int|(?:[a-z]+\.)?(?:gov|gouv|gob|mil)\.[a-z]{2}|go\.(?:jp|kr|th|id|ke|tz|ug)|lg\.jp|ac\.(?:uk|in|jp|kr)|edu\.(?:au|in|cn|sg|hk|tw|br|tr|mx))$/
 // <name>.bank.in and the like, with something else behind it.
 const BORROWED = /(?:^|\.)((?!www\.)[^.]+\.(?:bank|fin|gov|nic)\.in)[.:/-]/
 const ASCII_ONLY = /^[\x00-\x7f]*$/
@@ -371,6 +371,8 @@ export function analyze(input: string, extraBrands: Brand[] = [], allow?: Set<st
   return w.score > v.score && w.level !== 'safe' ? { ...w, registrable: v.registrable } : v
 }
 
+const BRAND_ADDRESSES = new Set(BRANDS.flatMap((b) => [b.domain, ...(b.altDomains ?? [])]))
+
 function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefined, noWild: boolean): Verdict {
   const { host, tld, sld, subdomains, lastLabel, registrable, hosted: onHosting, userinfo } = parseHost(input, noWild)
   const hosted = onHosting && !ABLATE.noHosting
@@ -550,7 +552,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
         ? `The link starts with '${userinfo}', but everything before '@' is ignored — it really goes to ${registrable}.`
         : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`,
       // A site you visit often may well have a country address of its own: ask, don't block.
-      !userinfo && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.') ? 0.35 : 0.65)
+      !userinfo && !hosted && !BRAND_ADDRESSES.has(decoy.domain) && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.') ? 0.35 : 0.65)
   }
   // The same trick with an address only banks and offices can own (hdfc.bank.in.verify-kyc.top),
   // or with one of a brand's other addresses beside bait (login.live.com.account-check.net).

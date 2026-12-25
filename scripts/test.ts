@@ -147,14 +147,17 @@ for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.c
 // Ordinary words and names that only look close.
 for (const d of ['pineapple.com', 'cloud.kg', 'revolutionrace.nl', 'golfbooking.net', 'purchase.org', 'telegraf.al', 'amazonialodge.com', 'capitalonetravel.com', 'xn--e1aybc.xn--p1acf']) expect(d, 'safe', 'v0.5 ordinary name')
 // v0.7: false alarms on real sites
-for (const d of ['netbanking.hdfc.bank.in', 'omni.axis.bank.in', 'hsbc.com.tr', 'www.ups.com.cn', 'www.amazon.com.be', 'kotak811.com', 'www.bankofbaroda.com', 'easemytrip.ae', 'nlcindia.in', 'axabank.be',
+for (const d of ['netbanking.hdfc.bank.in', 'omni.axis.bank.in', 'hsbc.com.tr', 'www.ups.com.cn', 'www.ups.com.tr', 'カレー屋.jp', 'www.amazon.com.be', 'kotak811.com', 'www.bankofbaroda.com', 'easemytrip.ae', 'nlcindia.in', 'axabank.be',
   'コーヒー.com', 'スーパー.jp', 'пример.бг', 'trezor.gov.rs', 'ups.edu', 'github.intuit.com', '192.168.29.1']) expect(d, 'safe', 'v0.7 real site')
 const often = [{ name: 'live', core: 'live', domain: 'live.com', category: 'Your site' }, { name: 'weather', core: 'weather', domain: 'weather.com', category: 'Your site' }]
 for (const d of ['live.bbc.co.uk', 'weather.example.org', 'weather.com.cn']) if (analyze(d, often).level !== 'safe') throw new Error('v0.7: a learned everyday word must not flag ' + d)
 if (analyze('northwindtraders.com.co', [{ name: 'northwindtraders', core: 'northwindtraders', domain: 'northwindtraders.com', category: 'Your site' }]).level !== 'suspicious') throw new Error('v0.7: a learned site on a bought country ending: ask, never block')
+for (const [d, on] of [['live', 'login.live.com.co'], ['northwindtraders', 'northwindtraders.com.se']]) if (analyze(on, [{ name: d, core: d, domain: d + '.com', category: 'Your site' }]).level !== 'dangerous') throw new Error('v0.7: visiting the real site often must not soften ' + on)
 // v0.7: fakes that used to pass
+for (const d of ['outlook-login.com', '0utlook.com', 'hotmail-verify.net', 'gmail-security.com', 'office365-login.com']) expect(d, 'flag', 'v0.7 fake mail login')
+for (const d of ['clinic.mail.onmicrosoft.com', 'outlook.contoso.com', 'outlookindia.com', 'gmail.com', 'outlook.office365.com', 'outlook.live.com']) expect(d, 'safe', 'v0.7 real mail address')
 for (const d of ['hdfc-bank-login.com', 'axis-bank-login.com', 'bank-of-america-verify.com', 'income-tax-refund.in', 'paypa1center.com', 'paytrn.com', 'login.live.com.account-check.net', 'kotakbank.com.kyc-check.net',
-  'chase.com.se', 'chase.com.co', 'hdfcbank.com.co', 'paypal.com.be', 'hdfcbank-login.edu.pl', 'hdfcbank.edu.pl', 'hdfcbank-login.gov.rs', 'login.live.com.co', 'login.outlook.com.co', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
+  'chase.com.se', 'chase.com.co', 'hdfcbank.com.co', 'paypal.com.be', 'hdfcbank-login.edu.pl', 'hdfcbank.edu.pl', 'paypal.mil.pl', 'growwithdraw.com', 'playstaton.com', 'epicgmes.com', 'cleartip.com', 'drem11.com', 'paypalーlogin.com', 'sbiーbank.com', 'hdfcbank-login.gov.rs', 'login.live.com.co', 'login.outlook.com.co', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
 for (const d of ['hdfc.bank.in.verify-kyc.top', 'www.hdfc.bank.in-verify.top', 'https://sbi.bank.in@evil.xyz/', 'rbi.gov.in.refund.xyz', 'cybercrime.gov.in.net', 'echallan.gov.in.pay-fine.top']) expect(d, 'dangerous', 'RT-48 borrowed address')
 if (analyze('hdfc.bank.in.verify-kyc.top').brand?.name !== 'HDFC Bank') throw new Error('RT-48: name the bank')
 for (const d of ['cybercrime.gov.in', 'www.nic.in.th', 'mybank.in', 'www.mygov.in', 'https://user@www.example.com/']) expect(d, 'safe', 'RT-48 not borrowed')
