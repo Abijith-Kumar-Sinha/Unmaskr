@@ -55,7 +55,7 @@ export const BRANDS: Brand[] = [
   { name: 'Google', core: 'google', common: true, domain: 'google.com', category: 'Tech', ownsName: true,
     altDomains: ['googleapis.com', 'gstatic.com', 'googleusercontent.com', 'googletagmanager.com', 'googlevideo.com', 'googlesyndication.com', 'googleadservices.com', 'googletagservices.com', 'google-analytics.com', 'googledomains.com', 'withgoogle.com', 'goo.gl', 'gmail.com', 'googlemail.com', 'googletraveladservices.com'] },
   { name: 'Microsoft', core: 'microsoft', domain: 'microsoft.com', category: 'Tech', ownsName: true,
-    altDomains: ['microsoftonline.com', 'onmicrosoft.com', 's-microsoft.com', 'office.com', 'live.com', 'outlook.com', 'msftauth.net', 'windows.net', 'azureedge.net', 'sharepoint.com'] },
+    altDomains: ['office365.com', 'hotmail.com', 'microsoftonline.com', 'onmicrosoft.com', 's-microsoft.com', 'office.com', 'live.com', 'outlook.com', 'msftauth.net', 'windows.net', 'azureedge.net', 'sharepoint.com'] },
   { name: 'Apple', core: 'apple', common: true, notIn: ['apply', 'pineapple', 'applebee', 'applesauce', 'appleton', 'grapple'], domain: 'apple.com', category: 'Tech', ownsName: true,
     altDomains: ['apple-dns.net', 'icloud.com', 'mzstatic.com', 'cdn-apple.com', 'apple.news', 'apple-cloudkit.com', 'apple-mapkit.com'] },
   { name: 'Facebook', core: 'facebook', domain: 'facebook.com', category: 'Social', ownsName: true,

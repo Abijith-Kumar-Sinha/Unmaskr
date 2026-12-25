@@ -47,6 +47,9 @@ const clip = (s: string) => ([...s].length > 28 ? [...s].slice(0, 11).join('') +
 
 export function segments(host: string, brand: Pick<Brand, 'core' | 'domain'> | null): Seg[] {
   const shown = host.replace(/^www\./, '')
+  // hdfc.bank.in.verify-kyc.top: everything after the borrowed address is what gives it away.
+  const borrowed = shown.match(/^(.+?\.(?:bank|fin|gov|nic)\.in)([.-].+)$/)
+  if (borrowed) return [borrowed[1], { m: '', t: clip(borrowed[2]) }]
   if (!brand) return [clip(shown)]
   const real = brand.domain.replace(/^www\./, '')
   const chars = [...shown]
@@ -89,7 +92,7 @@ export function segments(host: string, brand: Pick<Brand, 'core' | 'domain'> | n
 export const learned = (b: Brand | null) => b?.category === 'Your site'
 
 /** One plain sentence on what gives the address away. */
-export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand'>, segs: Seg[]): string {
+export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand' | 'signals'>, segs: Seg[]): string {
   if (v.homoglyphs.length === 1) return 'The marked letter comes from another alphabet. It only looks like a normal one.'
   if (v.homoglyphs.length) return 'The marked letters come from another alphabet. They only look like normal ones.'
   const runs = segs.filter((s) => typeof s !== 'string')
@@ -97,13 +100,25 @@ export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand'>, segs: Seg[]): s
     return `That is ${/\d/.test(runs[0].t) ? 'the number' : 'the letter'} ${runs[0].t}, not the letter ${runs[0].m}.`
   }
   if (learned(v.brand)) return `It looks like ${v.brand!.domain}, a site you visit often. Check which one you meant.`
-  return v.brand ? `The real address is ${v.brand.domain}.` : ''
+  return v.brand ? `The real address is ${v.brand.domain}.` : v.signals[0]?.detail ?? ''
+}
+
+/** The words of the full-page warning, the same on our own page and inside a page. */
+export function blockWords(v: Verdict | null, segs: Seg[], o: { secrets?: boolean; hiding?: boolean }) {
+  const real = learned(v?.brand ?? null) ? null : v?.brand ?? null
+  if (o.hiding && v?.level !== 'dangerous') {
+    return { title: 'This page tried to hide our warning', real, note: ['An honest page has no reason to do that. Don’t type a password, OTP or card number into it.'] as Kids }
+  }
+  const title = !real ? 'This site is not what it seems' : `This ${v!.level === 'dangerous' ? 'is not' : 'may not be'} the real ${real.name}`
+  const note: Kids = o.secrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []
+  note.push(`${v ? reason(v, segs) : ''} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim())
+  return { title, real, note }
 }
 
 // ── Drawing ──────────────────────────────────────────────────────────────
 type Kids = (Node | string)[]
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...kids: Kids): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag)
+  const e = document.createElementNS('http://www.w3.org/1999/xhtml', tag) as HTMLElementTagNameMap[K] // also right inside an SVG or XML page
   if (cls) e.className = cls
   e.append(...kids)
   return e

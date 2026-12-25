@@ -2,8 +2,9 @@
 // The detection engine lives in the background service worker (one copy for the
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
-import { BRANDS, VERIFIED_TENANTS, type Brand } from '../data/brands'
-import { STAGE_CSS, animate, arrow, draw, el, learned, reason, segments, spring, unmask, type Letters } from './unmask'
+import { BRANDS, type Brand } from '../data/brands'
+import { SHORTENERS, unwrap } from './links'
+import { STAGE_CSS, animate, arrow, blockWords, draw, el, learned, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
 // `false` in the published store build (`build:ext:store`) so the demo hook below
@@ -11,9 +12,10 @@ import { STAGE_CSS, animate, arrow, draw, el, learned, reason, segments, spring,
 declare const __PG_DEMO__: boolean
 
 // Layers of protection on every page:
-//  1. The page's own domain is a dangerous lookalike    -> full-screen block screen.
+//  1. The page's own domain is a dangerous lookalike    -> the tab leaves for our own
+//     full-page warning (blocked.ts); where that can't open, a block screen in the page.
 //  2. It is suspicious                                  -> a top warning bar;
-//     suspicious AND asking for a password/OTP          -> block screen.
+//     suspicious AND asking for a password/OTP          -> as 1.
 //  3. Page-level tricks the domain can't reveal (red-team pass):
 //     a login that names a brand it isn't, a fake browser window (BitB), a
 //     login built in a blob: URL, an embedded lookalike frame -> warning bar.
@@ -23,6 +25,11 @@ declare const __PG_DEMO__: boolean
 const cache = new Map<string, unknown>()
 let pageVerdict: Verdict | null = null
 let pageWarned = false
+
+// Timers a page can't cancel: setTimeout ids are shared with the page's own scripts, so
+// a page could clear ours. These are not.
+declare const scheduler: { postTask(f: () => void, o: { delay: number }): Promise<unknown> }
+const later = (ms: number, f: () => void) => { scheduler.postTask(f, { delay: ms }).catch(() => {}) }
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
 type Op = 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
@@ -51,7 +58,7 @@ const official = async (host: string) => ((await ask([{ op: 'official', input: h
 // font is used: a warning must never wait.
 const letters = () => Promise.race([
   ask([{ op: 'letters', input: '' }]).then((r) => r[0] as Letters | null),
-  new Promise<null>((done) => setTimeout(done, 400, null)),
+  new Promise<null>((done) => later(400, () => done(null))),
 ])
 
 // Go to the brand's real site. The background does it: a hostile page can cancel
@@ -70,18 +77,30 @@ function pageHost(): string {
 }
 
 // ── Keeping a warning on screen ──────────────────────────────────────────
-// Hardened against a hostile page (RT-11, RT-46): a warning lives in the
-// browser's top layer (popover), so no z-index, opacity or filter on the page
-// can hide it; its box styles are inline !important, so page CSS can't either;
-// the page's own zoom is undone; and a guard puts it back if the page removes
-// it, closes it or changes its attributes. Remove it with unpin().
-// (Ask this map, never the page, whether a warning is up: a page can own an
-// element with our id.)
+// For warnings that must live inside a hostile page (RT-11, RT-46): they sit in the
+// browser's top layer (popover), so no z-index, opacity or filter on the page can hide
+// them; their box styles are inline !important; the page's own zoom is undone; and a
+// guard puts them back if the page removes, closes, covers or changes them. A page that
+// keeps trying is left for our own warning page (`onFight`). Remove one with unpin().
+// (Ask this map, never the page, whether a warning is up: a page can own an element
+// with our id.)
 const pinned = new Map<string, () => void>()
+// A page can swallow every click on it, ours included. This listener is older than any of
+// the page's, so it hears them first and runs the button itself.
+const roots = new Map<HTMLElement, ShadowRoot>()
+addEventListener('click', (e) => {
+  const sh = e.isTrusted && roots.get(e.target as HTMLElement)
+  if (!sh) return
+  const at = e.detail ? sh.elementFromPoint(e.clientX, e.clientY) : sh.activeElement // 0: pressed with the keyboard
+  const b = at?.closest('button')
+  if (!b?.onclick) return
+  e.stopImmediatePropagation()
+  b.onclick(e as PointerEvent)
+}, true)
 const unpin = (id: string) => { pinned.get(id)?.(); pinned.delete(id) }
 
-function pin(host: HTMLElement, box: string) {
-  const root = document.documentElement
+function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
+  let live = true
   let want = ''
   const isOpen = () => {
     try {
@@ -90,91 +109,148 @@ function pin(host: HTMLElement, box: string) {
       return true // no popover support: nothing to re-open
     }
   }
-  const put = () => {
+  const zoomOf = (e: Element | null) => (e as (Element & { currentCSSZoom?: number }) | null)?.currentCSSZoom || 1
+  const put = (raise = false) => {
+    const root = document.documentElement // the page may have replaced it
+    if (!live || !root) return
     if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual')
-    const zoom = (root as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1
+    if (host.id !== id) host.id = id
     host.style.cssText = 'all:initial;direction:ltr;position:fixed;display:block;visibility:visible;opacity:1;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;z-index:2147483647;'
-      .concat(box, `zoom:${1 / zoom};`).replaceAll(';', '!important;')
+      .concat(box, `zoom:${1 / zoomOf(root)};`).replaceAll(';', '!important;')
     want = host.style.cssText // the browser re-serialises it, so compare with what it stored
     if (!host.isConnected) root.appendChild(host)
     try {
+      if (raise && isOpen()) host.hidePopover() // the last one shown is on top
       if (!isOpen()) host.showPopover()
     } catch {
       /* no popover support: the inline z-index still applies */
     }
   }
+  let fights: number[] = []
+  let due = 0 // when to look again if we are still covered (a page's own dialog may stay open)
+  const fight = () => {
+    const now = performance.now()
+    due = 0
+    fights = [...fights.filter((t) => now - t < 3000), now]
+    if (fights.length > 8) { fights = []; onFight?.() }
+  }
   const guard = new MutationObserver(() => {
-    if (!host.isConnected || host.style.cssText !== want || !isOpen()) put()
+    if (host.isConnected && host.id === id && host.style.cssText === want && isOpen()) return
+    put()
+    fight()
   })
   put()
-  guard.observe(root, { childList: true })
+  guard.observe(document, { childList: true }) // a replaced <html>
+  guard.observe(document.documentElement, { childList: true })
   guard.observe(host, { attributes: true })
-  host.addEventListener('toggle', () => { if (pinned.has(host.id) && !isOpen()) put() })
-  pinned.set(host.id, () => { guard.disconnect(); host.remove() })
+  // Dialogs and popovers the page opens land on top of ours.
+  const opened = new MutationObserver(fight)
+  opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
+  const toggled = (e: Event) => { if (e.target !== host) fight(); else if (live && !isOpen()) put() }
+  addEventListener('beforetoggle', toggled, true)
+  host.addEventListener('toggle', toggled)
+  const look = () => later(500, () => {
+    if (!live) return
+    const b = host.getBoundingClientRect()
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(8, b.height / 2))
+    if (!host.isConnected || Math.abs(zoomOf(host) - 1) > 0.01) put()
+    else if (top && top !== host && performance.now() > due) {
+      due = performance.now() + 5000
+      put(true)
+    }
+    look()
+  })
+  look()
+  pinned.set(id, () => {
+    live = false
+    guard.disconnect()
+    opened.disconnect()
+    removeEventListener('beforetoggle', toggled, true)
+    roots.delete(host)
+    host.remove()
+  })
 }
 
-// ── 1. Full-screen block screen ──────────────────────────────────────────
-function blockScreen(v: Verdict, askingForSecrets = false) {
-  if (pinned.has('unmaskr-host')) return
-  // Tell the background a block was actually shown, so "Threats blocked" counts it.
-  chrome.runtime
-    .sendMessage({ type: 'pg-block', host: v.host, brand: v.brand ? v.brand.name : 'a brand', score: v.score })
-    .catch(() => {})
-  const host = document.createElement('div')
-  host.id = 'unmaskr-host'
+// ── 1. Leaving a dangerous page ──────────────────────────────────────────
+// The worker moves the tab to our own warning page. Until it has gone, a black cover
+// hides this one; if the tab can't be moved (a private window, or a page that will not
+// let go), the same warning is drawn here instead. Resolves false if the user has
+// already chosen to open this site in this tab.
+const HOST = 'unmaskr-host'
+const BAR = 'unmaskr-bar'
+let leaving = false
+// A page may not hold on to its visitor with a 'Leave site?' question.
+addEventListener('beforeunload', (e) => { if (leaving) e.stopImmediatePropagation() }, true)
+
+async function block(v: Verdict, o: { secrets?: boolean; hiding?: boolean } = {}): Promise<boolean> {
+  if (pinned.has(HOST)) return true
+  leaving = true
+  let answer: string | null = null
+  try {
+    answer = await chrome.runtime.sendMessage({ type: 'pg-block', host: v.host, ...o })
+  } catch {
+    /* the extension was just updated: warn here */
+  }
+  if (answer === 'allowed') return (leaving = false)
+  unpin(BAR)
+  const host = el('div')
   // Dev build only (stripped from the store build): lets the eval crawler read why.
   if (__PG_DEMO__) host.dataset.reason = `block: ${v.host} ${v.signals.map((x) => x.label).join(' + ')}`
   const sh = host.attachShadow({ mode: 'closed' })
+  roots.set(host, sh)
   const stage = el('div', 'stage')
   stage.setAttribute('role', 'alertdialog')
   stage.setAttribute('aria-modal', 'true')
   stage.tabIndex = -1
   const style = el('style')
   style.textContent = STAGE_CSS
-  sh.append(style, stage) // black at once; the words follow in a moment
-  pin(host, 'inset:0;width:100vw;height:100vh;overflow:hidden;')
-  document.documentElement.style.overflow = 'hidden'
-  const back = () => {
-    if (history.length > 1) history.back()
-    else location.assign('about:blank')
-  }
-  const dismiss = () => {
-    unpin('unmaskr-host')
-    document.documentElement.style.overflow = ''
-  }
-
-  const segs = segments(v.host, v.brand)
-  const b = learned(v.brand) ? null : v.brand
-  const title = !b ? 'This site is not what it seems'
-    : v.level === 'dangerous' ? `This is not the real ${b.name}` : `This may not be the real ${b.name}`
-  const anyway = { label: 'Open it anyway', run: dismiss }
-  stage.setAttribute('aria-label', title)
-  void letters().then((shapes) => {
-    if (!pinned.has('unmaskr-host')) return
-    unmask(stage, {
-      host: v.host, segs, title, tone: 'red', letters: shapes,
-      note: [
-        ...(askingForSecrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []),
-        `${reason(v, segs)} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim(),
-      ],
-      go: b ? { label: `Go to the real ${b.name}`, run: () => openReal(b), opens: b.domain } : { label: 'Go back', run: back },
-      links: b ? [{ label: 'Go back', run: back }, anyway] : [anyway],
+  sh.append(style, stage)
+  pin(HOST, host, 'inset:0;width:100vw;height:100vh;overflow:hidden;')
+  const show = () => {
+    if (!pinned.has(HOST)) return
+    leaving = false
+    document.documentElement.style.overflow = 'hidden'
+    const back = () => {
+      if (history.length > 1) history.back()
+      else location.assign('about:blank')
+    }
+    const dismiss = () => {
+      unpin(HOST)
+      document.documentElement.style.overflow = ''
+    }
+    const segs = segments(v.host, v.brand)
+    const w = blockWords(v, segs, o)
+    const others = [
+      { label: 'I already typed something here', run: () => void chrome.runtime.sendMessage({ type: 'pg-help' }).catch(() => {}) },
+      { label: 'Open it anyway', run: dismiss },
+    ]
+    stage.setAttribute('aria-label', w.title)
+    void letters().then((shapes) => {
+      if (!pinned.has(HOST)) return
+      unmask(stage, {
+        host: v.host, segs, title: w.title, tone: 'red', letters: shapes, note: w.note,
+        go: w.real ? { label: `Go to the real ${w.real.name}`, run: () => openReal(w.real!), opens: w.real.domain } : { label: 'Go back', run: back },
+        links: w.real ? [{ label: 'Go back', run: back }, ...others] : others,
+      })
+      stage.focus({ preventScroll: true }) // take the keyboard away from the page's own fields
     })
-    stage.focus({ preventScroll: true }) // take the keyboard away from the page's own fields
-  })
+  }
+  if (answer === 'left') later(1500, show)
+  else show()
+  return true
 }
 
 // ── 2. Warning bar (suspicious domain, or a page-level trick) ────────────
 function topBar(title: string, text: string, real?: Brand | null) {
-  if (pinned.size) return
+  if (pinned.size || leaving) return
   chrome.runtime.sendMessage({ type: 'pg-warn' }).catch(() => {})
-  const host = document.createElement('div')
-  host.id = 'unmaskr-bar'
+  const host = el('div')
   if (__PG_DEMO__) host.dataset.reason = `bar: ${title}. ${text}`
   const sh = host.attachShadow({ mode: 'closed' })
+  roots.set(host, sh)
   const style = el('style')
   style.textContent = BAR_CSS
-  pin(host, 'inset:0 0 auto 0;')
+  pin(BAR, host, 'inset:0 0 auto 0;', () => { if (pageVerdict) void block(pageVerdict, { hiding: true }) })
   void letters().then((shapes) => {
     const h = el('h2', '', draw(title, shapes))
     h.setAttribute('aria-label', title)
@@ -186,7 +262,7 @@ function topBar(title: string, text: string, real?: Brand | null) {
       bar.append(go)
     }
     const x = el('button', 'quiet', 'Dismiss')
-    x.onclick = () => unpin('unmaskr-bar')
+    x.onclick = () => unpin(BAR)
     bar.append(x)
     sh.append(style, bar)
     animate(bar, { transform: ['translateY(-101%)', 'none'] }, spring(210, 17))
@@ -218,25 +294,31 @@ const SECRET_FIELDS = 'input[type=password],input[autocomplete~="one-time-code"]
   'input[autocomplete~="cc-csc"],input[name*="otp" i],input[name*="mpin" i],input[name*="cvv" i]'
 
 function askingForSecrets(root: ParentNode = document): boolean {
-  for (const i of root.querySelectorAll<HTMLInputElement>(SECRET_FIELDS)) {
-    if (i.type !== 'hidden' && !i.disabled && i.getClientRects().length) return true
+  for (const i of root.querySelectorAll('input')) {
+    if (i.type === 'hidden' || i.disabled || !i.getClientRects().length || getComputedStyle(i).visibility !== 'visible') continue
+    if (i.matches(SECRET_FIELDS)) return true
+    // A plain text box drawn as dots: a password box in disguise.
+    if (i.type === 'text' && ((getComputedStyle(i) as unknown as Record<string, string>).webkitTextSecurity ?? 'none') !== 'none') return true
   }
   return false
 }
 
-const reEscape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const word = (w: string, flags: string) => new RegExp(`(^|[^\\p{L}\\p{N}])${reEscape(w)}($|[^\\p{L}\\p{N}])`, flags)
+// Your own router, office machine or test server: not on the internet, so nobody's fake.
+const LOCAL = /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)|^[^.]+$|\.(?:local|lan|home|internal|localhost|home\.arpa)$/
+// What a sign-in page's title says besides the name.
+const SIGN_IN_WORDS = /\b(?:log|sign|in|on|up|login|signin|logon|to|or|of|for|your|my|the|a|an|id|account|accounts|welcome|secure|official|site|website|online|net ?banking|internet|mobile|personal|corporate|retail|banking|web|app|home|verify|verification|confirm|security|update|password|payment|payments|parcel|tracking|please|and|continue|portal|customer|user|page|join|now|india|with|access|sso)\b/giu
 
-// A protected brand named in the page's title / og:site_name. 3-letter
-// acronyms (SBI, LIC) must appear in capitals, so "sbi" inside a word won't hit.
+// A protected brand that the page's title or og:site_name gives as its own name: one
+// whole part of it must BE the name once the sign-in words are gone. 'PayPal: log in' and
+// 'Welcome to HDFC Bank NetBanking' count; 'Apple Valley School', 'General Ledger' and
+// 'Online Booking' don't. 3-letter names (SBI, LIC) must be in capitals.
 function brandNamed(): Brand | null {
-  const raw = `${document.title} ${document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? ''}`
-  for (const b of BRANDS) {
-    if (b.name.length >= 4 && word(b.name, 'iu').test(raw)) return b
-    if (b.name.length === 3 && word(b.name, 'u').test(raw)) return b
-    if (b.core.length >= 5 && word(b.core, 'iu').test(raw)) return b
-  }
-  return null
+  const raw = `${document.title} | ${document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? ''}`
+  const parts = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+    .replace(/[аеорсухіјѕ]/gi, (c) => 'aeopcyxijs'['аеорсухіјѕ'.indexOf(c.toLowerCase())] ?? c) // Cyrillic look-alikes
+    .split(/\s[-–—]\s|[|•·:»,!]+/).map((x) => x.replace(SIGN_IN_WORDS, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  return BRANDS.find((b) => b.category !== 'Mail' && parts.some((x) => (b.name.length === 3 ? x === b.name : same(x, b.name)) || (!b.generic && b.core.length >= 5 && same(x, b.core)))) ?? null
 }
 
 // Browser-in-the-browser: a fake pop-up drawn inside the page, with a fake
@@ -283,16 +365,15 @@ async function fakeBrowserWindow(): Promise<{ shown: string; brand: string } | n
 }
 
 async function pageChecks() {
-  if (pageWarned || pinned.has('unmaskr-host')) return
+  if (pageWarned || leaving || pinned.has(HOST)) return
   const v = pageVerdict
   const host = pageHost()
   const secrets = askingForSecrets()
 
   // Suspicious domain + a live password/OTP field → escalate to a block.
   if (v && v.level === 'suspicious' && secrets) {
-    unpin('unmaskr-bar')
     pageWarned = true
-    return blockScreen(v, true)
+    return void (await block(v, { secrets: true }))
   }
 
   // OAuth consent phishing: the page is the real Google/Microsoft one, so check
@@ -304,17 +385,17 @@ async function pageChecks() {
     return topBar('Be careful with this sign-in', 'Its address is unusually long, a trick used to hide where it sends you. Don’t approve it unless you are sure.')
   }
   if (target) {
-    const rv = await check(unwrapRedirect(new URL(target)).href)
+    const rv = await check(unwrap(new URL(target)).href)
     if (rv && rv.level !== 'safe') {
       pageWarned = true
       return topBar('Don’t approve this sign-in', `It sends you, and access to your account, to ${rv.host}, which looks like a fake of ${rv.brand?.name ?? 'a trusted site'}.`)
     }
   }
 
-  // Everything below is for pages whose domain itself looked fine. Skip only an
-  // official brand site or one the user explicitly reported as safe — NOT a
-  // "learned" site: visits are counted per page load, so a phishing page that
-  // reloads itself would get learned and switch these checks off (trust poisoning).
+  // Everything below is for pages whose domain itself looked fine. Skip only an official
+  // brand site, an address only a vetted bank or office can have (netbanking.hdfc.bank.in)
+  // or one the user marked as safe — NOT a "learned" site, or a page could get itself
+  // learned and switch these checks off (trust poisoning).
   const [offi, allowed] = await ask([{ op: 'official', input: host }, { op: 'allowed', input: host }])
   if (offi || allowed) return
   const registrable = v?.registrable ?? host
@@ -331,9 +412,10 @@ async function pageChecks() {
   }
 
   // A login that names a brand it isn't.
-  if (secrets) {
+  if (secrets && !LOCAL.test(host)) {
     const b = brandNamed()
-    if (b) {
+    // (A brand's name on a country ending is probably its own: netflix.pt.)
+    if (b && !(v?.brand?.name === b.name && /^[a-z]{2}$/.test(v.tld.split('.').pop() ?? ''))) {
       return warn(`This may not be ${b.name}`, `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
     }
   }
@@ -380,55 +462,39 @@ function flagLink(a: HTMLAnchorElement, danger: boolean, label: string, title: s
   flag.className = 'pg-flag ' + (danger ? 'd' : 'w')
   flag.textContent = label
   flag.title = title
+  ensureLinkStyle()
+  flags.set(a, flag)
   a.insertAdjacentElement('afterend', flag)
 }
 
 // Link text that is itself an address ("www.hdfcbank.com", "https://paypal.com/x").
 const ADDRESS_TEXT = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?$/i
 
-// Well-known redirect wrappers (webmail, social, safe-link scanners): judge the
-// address they forward to, not the wrapper.
-const REDIRECTORS: Record<string, string[]> = {
-  'www.google.com': ['q', 'url'], 'google.com': ['q', 'url'],
-  'l.facebook.com': ['u'], 'lm.facebook.com': ['u'], 'l.instagram.com': ['u'],
-  'www.youtube.com': ['q'], 'out.reddit.com': ['url'], 'slack-redir.net': ['url'],
-  'www.linkedin.com': ['url'], 'away.vk.com': ['to'],
-}
-function unwrapRedirect(u: URL): URL {
-  const keys = REDIRECTORS[u.hostname] ??
-    (u.hostname.endsWith('.safelinks.protection.outlook.com') ? ['url']
-      : u.hostname.endsWith('.onelink.me') && VERIFIED_TENANTS.has(u.hostname) ? ['af_r', 'af_web_dp'] // where an app link goes on a computer
-        : null) // an unverified wrapper (paypal.onelink.me) is judged itself, or a harmless destination would hide it
-  if (!keys) return u
-  // google.com/search?q=… is a search, not a redirect: only /url (and YouTube's /redirect) forward.
-  if (/(^|\.)google\.com$/.test(u.hostname) && u.pathname !== '/url') return u
-  if (u.hostname === 'www.youtube.com' && u.pathname !== '/redirect') return u
-  for (const k of keys) {
-    const t = u.searchParams.get(k)
-    if (t && /^https?:\/\//i.test(t)) {
-      try { return new URL(t) } catch { /* not a URL */ }
-    }
-  }
-  return u
-}
-
 const SIDE_SITE_CATEGORIES = new Set(['Bank', 'Payments', 'Finance', 'Insurance', 'Government'])
 
 const linkInput = (u: URL) => (u.username ? `${u.protocol}//${u.username}${u.password ? ':' + u.password : ''}@${u.host}/` : u.hostname)
 
+// What each link pointed to when it was checked, and its badge. Kept here, not on the
+// page: a page could mark its own links as checked, and modern sites reuse one link
+// element for a new address.
+const seen = new WeakMap<HTMLAnchorElement, string>()
+const flags = new WeakMap<HTMLAnchorElement, HTMLElement>()
+
 async function scanLinks() {
-  ensureLinkStyle()
   const here = pageHost()
   const anchors = document.querySelectorAll<HTMLAnchorElement>('a[href]')
   let flagged = 0
   // Pass 1: collect the new links; pass 2 (after one batched engine call) flags them.
   const todo: { a: HTMLAnchorElement; u: URL; host: string; shown: string | null }[] = []
   anchors.forEach((a) => {
-    if (a.dataset.pgSeen) return
-    a.dataset.pgSeen = '1'
+    // Never write a badge into something being typed: it would be sent with the message.
+    if (seen.get(a) === a.href || a.isContentEditable) return
+    seen.set(a, a.href)
+    flags.get(a)?.remove()
+    delete a.dataset.pg
     let u: URL
     try {
-      u = unwrapRedirect(new URL(a.href, location.href))
+      u = unwrap(new URL(a.href, location.href))
     } catch {
       return
     }
@@ -448,7 +514,7 @@ async function scanLinks() {
 
   const reqs: Req[] = []
   for (const t of todo) {
-    if (t.shown) reqs.push({ op: 'official', input: t.shown }, { op: 'official', input: t.host })
+    if (t.shown) reqs.push({ op: 'official', input: t.shown }, { op: 'official', input: t.host }, { op: 'allowed', input: t.host })
     // The userinfo trick needs the user-info part (https://bank.com@evil.xyz), but
     // not the path, which an attacker could pad to any length.
     if (t.host !== here) reqs.push({ op: 'analyze', input: linkInput(t.u) })
@@ -471,10 +537,21 @@ async function scanLinks() {
     // story with its source domain.)
     if (shown) {
       const shownBrand = got('official', shown) as string | null
-      if (shownBrand && host !== here && got('official', host) !== shownBrand) {
-        flagLink(a, true, '⚠ fake link', `Unmaskr: the link text shows ${shown} (${shownBrand}), but it really goes to ${host}.`)
-        flagged++
-        continue
+      // X writes the real address as the text of its own t.co links. And a bank's older
+      // name may be written on a link to its .bank.in address.
+      const fine = host === here || got('official', host) === shownBrand || got('allowed', host) || (host === 't.co' && /(?:^|\.)(?:x|twitter)\.com$/.test(here))
+      if (shownBrand && !fine) {
+        const v = got('analyze', linkInput(u)) as Verdict | null
+        const known = !SHORTENERS.has(host) && (v?.signals[0]?.label === 'Well-known site' || !!got('official', host))
+        // 'Booking.com' as a company's name in a sentence, linked to an article about it.
+        if (!known || (a.textContent ?? '').trim() !== shown) {
+          const why = `Unmaskr: the link text shows ${shown} (${shownBrand}), but it really goes to ${host}.`
+          // A well-known site in between is usually a newsletter's click counter.
+          if (known) flagLink(a, false, '⚠ other address', why)
+          else flagLink(a, true, '⚠ fake link', why)
+          flagged++
+          continue
+        }
       }
     }
     if (host === here) continue // same-site links
@@ -503,11 +580,12 @@ function teardown() {
   for (const id of [...pinned.keys()]) unpin(id)
   document.documentElement.style.overflow = ''
   document.querySelectorAll('.pg-flag').forEach((e) => e.remove())
-  document.querySelectorAll<HTMLAnchorElement>('a[data-pg], a[data-pg-seen]').forEach((a) => {
+  document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     a.removeAttribute('data-pg')
-    delete a.dataset.pgSeen
+    seen.delete(a)
   })
   pageWarned = false
+  leaving = false
 }
 
 // ── Orchestrate ──────────────────────────────────────────────────────────
@@ -515,37 +593,38 @@ let observing = false
 
 async function run() {
   if (window.top !== window.self) return
+  // Loaded ahead of time, not opened yet: wait until it is.
+  const doc = document as Document & { prerendering?: boolean }
+  if (doc.prerendering) await new Promise((r) => document.addEventListener('prerenderingchange', r, { once: true }))
   if (!(await isEnabled())) return // master switch: paused
   cache.clear() // trusted/allow may have changed since the last run
 
+  const own = pageHost()
+  pageVerdict = own ? await check(own) : null
   // Demo hook (#unmaskr-test=<host>) — compiled in for dev/demo builds only.
   // The store build (`build:ext:store`) sets __PG_DEMO__ = false, so esbuild
   // dead-code-eliminates this entire block: the hook and its regex never reach
   // the published bundle. Even in demo builds the value is attacker-controllable,
   // so we accept it ONLY if it is a plausible hostname — never HTML, spaces or
-  // scripts (it is also only ever drawn as text — defense in depth).
-  let target = pageHost()
-  let demoForced = false
-  if (__PG_DEMO__) {
+  // scripts (it is also only ever drawn as text — defense in depth) — and only on a page
+  // that is itself fine, or a fake could use it to pass as wikipedia.org.
+  if (__PG_DEMO__ && pageVerdict?.level === 'safe') {
     const test = location.hash.match(/unmaskr-test=([^&\s]+)/)
-    if (test) {
-      const cand = decodeURIComponent(test[1]).toLowerCase()
-      if (/^[^\s<>"'&/\\]{1,253}$/.test(cand)) {
-        target = cand
-        demoForced = true
-      }
-    }
+    const cand = test ? decodeURIComponent(test[1]).toLowerCase() : ''
+    if (/^[^\s<>"'&/\\]{1,253}$/.test(cand)) pageVerdict = await check(cand)
   }
-  pageVerdict = target ? await check(target) : null
   const v = pageVerdict
 
-  if (v?.level === 'dangerous') blockScreen(v)
-  else if (v && (v.level === 'suspicious' || (demoForced && v.level !== 'safe'))) {
+  if (v?.level === 'dangerous') void block(v)
+  else if (v?.level === 'suspicious') {
     const b = v.brand
     if (b && learned(b)) topBar('Check this address', `${v.host} looks like ${b.domain}, a site you visit often. Make sure it is the one you meant.`)
     else if (b) topBar(`This may not be ${b.name}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
     else topBar('Be careful on this site', 'Something about its address is suspicious. Don’t enter a password or card here.')
   }
+
+  // The rest reads the page itself. A page that never finishes loading is read anyway.
+  if (document.readyState === 'loading') await new Promise<void>((r) => { document.addEventListener('DOMContentLoaded', () => r(), { once: true }); later(3000, r) })
 
   // Scan links and run page checks now and again as the page grows
   // (debounced — logins and fake windows often appear after a click). Attach
@@ -553,32 +632,48 @@ async function run() {
   await scanLinks()
   await pageChecks()
   if (!observing) {
-    let t = 0
-    let busy = false
+    // At most one check waits at a time, and later changes don't push it back: a page that
+    // never stops changing (or has a clock) must not put the checks off for ever. The
+    // slower a page is to check, the longer the pause.
+    let waiting = false
+    let cost = 0
     const rescan = () => {
-      clearTimeout(t)
-      t = window.setTimeout(async () => {
-        if (busy) return rescan() // one scan at a time; try again shortly
-        busy = true
+      if (waiting) return
+      waiting = true
+      later(Math.min(5000, Math.max(600, cost * 20)), async () => {
         try {
+          if (!(await isEnabled())) return // paused: what was removed must not come back
+          const t = performance.now()
           await scanLinks()
           await pageChecks()
+          cost = performance.now() - t
         } finally {
-          busy = false
+          waiting = false
         }
-      }, 600)
+      })
     }
-    // New nodes, or a hidden dialog/window being revealed. (Not every style
-    // change — animated pages would starve the debounce.)
-    new MutationObserver(rescan).observe(document.documentElement, {
-      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'],
+    // New nodes, a hidden dialog/window being revealed, or a link given a new address. (Not
+    // every style change: animated pages would keep us busy.) `document`, because a page can
+    // replace its <html>.
+    new MutationObserver(rescan).observe(document, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'href'],
     })
-    // Fake sign-in windows usually appear right after the victim clicks
-    // "Sign in with…", often by flipping a CSS class — re-check after clicks.
-    document.addEventListener('click', rescan, true)
+    // Fake sign-in windows usually appear right after the victim clicks "Sign in with…",
+    // often by flipping a CSS class, and a hidden password box gets the cursor when it is
+    // shown — so look again after both.
+    window.addEventListener('click', rescan, true)
+    window.addEventListener('focusin', rescan, true)
     observing = true
   }
 }
+
+// Back on a page the browser had kept ('Open it anyway'): judge it afresh, without the
+// black cover it was left with.
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return
+  teardown()
+  void run()
+})
 
 // React to the master switch flipping without needing a page reload.
 chrome.storage.onChanged.addListener((changes, area) => {

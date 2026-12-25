@@ -1,9 +1,10 @@
 /// <reference types="chrome" />
-import { analyze, officialBrandOf, oauthRedirectTarget, parseHost, type Level } from '../algorithms/scoring'
+import { analyze, officialBrandOf, oauthRedirectTarget, onVerifiedRegistry, parseHost, type Level } from '../algorithms/scoring'
 import { predictML } from '../algorithms/mlScore'
 import { BRANDS } from '../data/brands'
 import { setPopularList } from '../algorithms/popular'
 import { LETTERS } from './letters'
+import { linksIn } from './links'
 import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, ENABLED_KEY } from './storage'
 
 const BADGE: Record<Level, { text: string; color: string }> = {
@@ -37,7 +38,72 @@ function hostFromUrl(url: string): string | null {
   }
 }
 
-async function checkTab(tabId: number, url: string | undefined, count: boolean) {
+// ── Leaving a dangerous page ─────────────────────────────────────────────
+// A warning drawn inside a page can always be covered by that page (a dialog opened
+// later, a replaced document, a page that never finishes loading). So the tab is sent
+// to our own page instead (RT-50). What must outlive this worker's naps is kept in
+// chrome.storage.session, which the browser empties when it closes.
+const tabKey = (tabId: number) => 'tab:' + tabId
+const onceKey = (tabId: number, host: string) => `once:${tabId}|${parseHost(host).registrable || host}`
+const session = async <T,>(key: string) => (await chrome.storage.session.get(key))[key] as T | undefined
+
+let turn: Promise<unknown> = Promise.resolve()
+const oneAtATime = <T,>(f: () => Promise<T>): Promise<T> => {
+  const p = turn.then(f, f)
+  turn = p.catch(() => {})
+  return p
+}
+
+type Left = 'left' | 'allowed' | 'draw' // 'draw': we can't move this tab, so warn inside the page
+const leave = (tabId: number, url: string, host: string, brand: string, score: number, o: { secrets?: boolean; hiding?: boolean } = {}) => oneAtATime(async (): Promise<Left> => {
+  if (!(await getEnabled()) || (await session(onceKey(tabId, host)))) return 'allowed'
+  let tab = await chrome.tabs.get(tabId)
+  // Our pages can't open in a private window, and nothing about one is ever written down.
+  if (tab.incognito) return 'draw'
+  const last = await session<{ url: string; at: 'leaving' | 'hid'; t: number }>(tabKey(tabId))
+  if (last?.url === url) {
+    const ago = Date.now() - last.t
+    if (last.at === 'leaving' && ago < 3000) return 'left' // the same page, reported twice
+    if (last.at === 'hid' && ago < 2500) { // the browser's Back button, pressed on our page: go one further
+      try {
+        await chrome.tabs.goBack(tabId)
+        return 'left'
+      } catch {
+        /* nothing before it */
+      }
+    }
+  }
+  // The page may have moved on by itself. A pending address is only trusted once it has
+  // arrived, or a page could hold us off by forever starting to load a safe site.
+  for (let i = 0; i < 3 && tab.pendingUrl && hostFromUrl(tab.pendingUrl) !== hostFromUrl(url); i++) {
+    await new Promise((done) => setTimeout(done, 300))
+    tab = await chrome.tabs.get(tabId)
+  }
+  if (tab.url && hostFromUrl(tab.url) !== hostFromUrl(url)) return 'allowed'
+  await chrome.storage.session.set({ [tabKey(tabId)]: { url, at: 'leaving', t: Date.now() } })
+  const q = new URLSearchParams({ u: url.slice(0, 8000) })
+  if (host !== hostFromUrl(url)) q.set('h', host) // the demo hook
+  if (o.secrets) q.set('s', '1')
+  if (o.hiding) q.set('c', '1')
+  const go = () => chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') + '#' + q })
+  try {
+    await go().catch(go)
+  } catch {
+    return 'draw'
+  }
+  showBlocked(tabId)
+  await recordBlock({ host, brand, score, ts: Date.now() })
+  return 'left'
+})
+
+function showBlocked(tabId: number) {
+  blockedTabs.add(tabId)
+  chrome.action.setBadgeText({ tabId, text: BADGE.dangerous.text }).catch(() => {})
+  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.dangerous.color }).catch(() => {})
+}
+
+async function checkTab(tabId: number, url: string | undefined, count: boolean, incognito = false) {
+  if (url?.startsWith(chrome.runtime.getURL('blocked.html'))) return showBlocked(tabId) // a badge lasts only until the tab moves
   if (!url) return
   // Master switch: when paused, clear the badge and do nothing else.
   if (!(await getEnabled())) {
@@ -64,7 +130,9 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean) 
     chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {})
   }
 
-  if (count) {
+  if (v.level === 'dangerous') void leave(tabId, url, v.host, v.brand?.name ?? 'a brand', v.score).catch(() => {})
+
+  if (count && !incognito) {
     // Count every page scanned. "Threats blocked" is counted separately, when
     // the content script actually shows a block screen (see onMessage below).
     await bumpScanned(false)
@@ -78,11 +146,14 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean) 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   // A fresh load starting clears any prior block state for this tab.
   if (info.status === 'loading') blockedTabs.delete(tabId)
-  if (info.status === 'complete') checkTab(tabId, tab.url, true)
-  else if (info.url) checkTab(tabId, info.url, false)
+  if (info.status === 'complete') checkTab(tabId, tab.url, true, tab.incognito)
+  else if (info.status === 'loading' || info.url) checkTab(tabId, info.url ?? tab.url, false, tab.incognito)
 })
 
-chrome.tabs.onRemoved.addListener((tabId) => blockedTabs.delete(tabId))
+chrome.tabs.onRemoved.addListener((tabId) => {
+  blockedTabs.delete(tabId)
+  chrome.storage.session.get(null).then((all) => chrome.storage.session.remove(Object.keys(all).filter((k) => k === tabKey(tabId) || k.startsWith(`once:${tabId}|`)))).catch(() => {})
+})
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
   try {
@@ -97,34 +168,54 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.action.setBadgeTextColor?.({ color: '#0a0b12' }).catch(() => {})
 })
 
-// The content script reports each block screen it shows → count it + record it.
-// (Only the extension's own contexts can reach this; web pages cannot. We still
-// validate + clamp the payload as defense-in-depth.)
+// A page-level warning (fake login, BitB window, …) → amber badge, unless the
+// tab is already showing a block screen.
 chrome.runtime.onMessage.addListener((msg, sender) => {
-  // A page-level warning (fake login, BitB window, …) → amber badge, unless the
-  // tab is already showing a block screen.
-  if (msg?.type === 'pg-warn') {
-    const tabId = sender.tab?.id
-    if (tabId != null && !blockedTabs.has(tabId)) {
-      chrome.action.setBadgeText({ tabId, text: BADGE.suspicious.text }).catch(() => {})
-      chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.suspicious.color }).catch(() => {})
-    }
-    return
-  }
-  if (msg?.type !== 'pg-block') return
-  const host = typeof msg.host === 'string' ? msg.host.slice(0, 253) : ''
-  if (!host) return
-  const brand = typeof msg.brand === 'string' ? msg.brand.slice(0, 60) : 'a brand'
-  const score = Number.isFinite(msg.score) ? Math.max(0, Math.min(100, msg.score)) : 0
-  recordBlock({ host, brand, score, ts: Date.now() })
-  // Turn the toolbar badge red on the tab that showed the block (so the badge
-  // signal matches the overlay, including the demo test hook).
   const tabId = sender.tab?.id
-  if (tabId != null) {
-    blockedTabs.add(tabId)
-    chrome.action.setBadgeText({ tabId, text: BADGE.dangerous.text }).catch(() => {})
-    chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.dangerous.color }).catch(() => {})
+  if (msg?.type !== 'pg-warn' || tabId == null || blockedTabs.has(tabId)) return
+  chrome.action.setBadgeText({ tabId, text: BADGE.suspicious.text }).catch(() => {})
+  chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.suspicious.color }).catch(() => {})
+})
+
+// The content script asks to leave a page: its address is dangerous, or it is
+// suspicious and asks for a password, or it keeps covering our warning. (Only the
+// extension's own scripts can reach this; web pages cannot. The verdict is still
+// worked out again here.)
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const tabId = sender.tab?.id
+  if (msg?.type !== 'pg-block' || sender.id !== chrome.runtime.id || tabId == null || typeof msg.host !== 'string') return
+  // A page the browser loads ahead of time, that nobody has opened yet.
+  if ((sender as { documentLifecycle?: string }).documentLifecycle === 'prerender') return
+  const host = msg.host.slice(0, 253) as string
+  void (async () => {
+    const v = (await answer('analyze', host)) as ReturnType<typeof analyze>
+    const o = { secrets: msg.secrets === true, hiding: msg.hiding === true }
+    if (!(v.level === 'dangerous' || o.hiding || (v.level === 'suspicious' && o.secrets))) return 'allowed'
+    const r = await leave(tabId, sender.url ?? '', host, v.brand?.name ?? 'a brand', v.score, o)
+    if (r === 'draw') showBlocked(tabId)
+    return r
+  })().then(sendResponse, () => sendResponse('draw'))
+  return true
+})
+
+// The warning drawn inside a page can't open our help page itself.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type === 'pg-help' && sender.id === chrome.runtime.id) chrome.tabs.create({ url: chrome.runtime.getURL('help.html') }).catch(() => {})
+})
+
+// Messages from our own warning page (blocked.ts).
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  const tab = sender.tab
+  if (sender.id !== chrome.runtime.id || tab?.id == null || !sender.url?.startsWith(chrome.runtime.getURL('blocked.html'))) return
+  const tabId = tab.id
+  if (msg?.type === 'pg-anyway' && typeof msg.host === 'string') {
+    // For this tab and this site only.
+    void chrome.storage.session.set({ [onceKey(tabId, msg.host)]: true }).then(() => sendResponse(true), () => sendResponse(false))
+    return true
   }
+  if (msg?.type === 'pg-hid') void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, at: 'hid', t: Date.now() } }))
+  // 'Go back' with nothing to go back to: a link that opened its own tab.
+  if (msg?.type === 'pg-leave') void (tab.openerTabId != null ? chrome.tabs.remove(tabId) : chrome.tabs.update(tabId, { url: 'chrome://newtab/' })).catch(() => {})
 })
 
 // Re-evaluate the active tab's badge immediately when the switch is toggled.
@@ -199,8 +290,9 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
     case 'analyze': res = analyze(input, ctx.trusted, ctx.allow); break
     case 'official': res = officialBrandOf(input)?.name ?? null; break
     case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
-    case 'allowed': return ctx.allow.has(parseHost(input).registrable)
+    case 'allowed': return ctx.allow.has(parseHost(input).registrable) || onVerifiedRegistry(input)
     case 'ml': res = predictML(input); break
+    case 'links': return linksIn(input) // a pasted message, never kept
     case 'letters': return LETTERS // the block screen's drawn letters
     default: return null
   }

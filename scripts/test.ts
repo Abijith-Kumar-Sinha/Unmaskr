@@ -176,7 +176,7 @@ console.log('red-team regressions: all OK')
 for (const [host, want] of Object.entries({
   'paypa1.com': 'paypa[l>1].com', 'g00gle-login.com': 'g[oo>00]gle[>-login].com', 'secure-paypal.xyz': '[>secure-]paypal[.com>.xyz]',
   'xn--pypal-4ve.com': 'p[a>а]ypal.com', 'paypal.com.account-check.xyz': 'paypal.com[>.account-check.xyz]', 'rnicrosoft.com': '[m>rn]icrosoft.com',
-  'gogle.com': 'g[o>]ogle.com', 'faacebook.com': 'f[>a]acebook.com', 'appleid-login.vercel.app': 'apple[.com>id-login.vercel.app]', 'www.paypal.bond': 'paypal[.com>.bond]',
+  'gogle.com': 'g[o>]ogle.com', 'faacebook.com': 'f[>a]acebook.com', 'appleid-login.vercel.app': 'apple[.com>id-login.vercel.app]', 'www.paypal.bond': 'paypal[.com>.bond]', 'hdfc.bank.in.verify-kyc.top': 'hdfc.bank.in[>.verify-kyc.top]',
 })) {
   const v = analyze(host)
   const got = segments(v.host, v.brand).map((s) => (typeof s === 'string' ? s : `[${s.m}>${s.t}]`)).join('')
@@ -188,3 +188,32 @@ for (const [host, want] of Object.entries({
   if (s.length > 45 || !s.endsWith('evil-site.xyz')) throw new Error('reveal: padding hides the real end: ' + s)
 }
 console.log('reveal: all OK')
+
+// ── Links in a pasted message ──
+import { linksIn } from '../src/ext/links'
+for (const [text, want] of [
+  ['Dear customer your SBI YONO account will be blocked today. Update KYC now http://sbi-kyc-update.xyz/login', 'http://sbi-kyc-update.xyz/login'],
+  ['Dear userhttps://secure-paypal.xyz/verify.', 'https://secure-paypal.xyz/verify'],
+  ['here:http://evil-shop.top/a', 'http://evil-shop.top/a'],
+  ['प्रिय ग्राहक, आपका खाता बंद हो जाएगा। KYC करें:http://sbi-kyc-update.xyz/a।', 'http://sbi-kyc-update.xyz/a'],
+  ['ಪ್ರಿಯ ಗ್ರಾಹಕರೇ, ಇಲ್ಲಿ ನವೀಕರಿಸಿ: sbi-kyc-update.xyz/a ಧನ್ಯವಾದ', 'sbi-kyc-update.xyz/a'],
+  ['Log in at p\u0430ypal.com today', 'p\u0430ypal.com'],
+  ['login at www.sbi-kyc.top.Thank you', 'www.sbi-kyc.top'],
+  ['go to www.Paypa1.Com now', 'www.Paypa1.Com'], ['go to Sbi-kyc.Top now', 'Sbi-kyc.Top'],
+  ['two: https://a.top/x,https://b.com/y here', 'https://a.top/x https://b.com/y'],
+  ['Thank you for banking with SBI.For details visit https://sbi.bank.in/ or call 1800 1234.', 'https://sbi.bank.in/'],
+  ['Rs.500.00 debited from A/c XX1234 on 25.12.26 by HDFC Bank.Not you?Call 18002586161', ''],
+  ['banking with sbi.please do not share. order from amazon.track it. SBI.Click here', ''],
+  ['mail me at ravi.k@gmail.com or refund@ybl', ''], ['hello there', ''], ['', ''],
+  // one pasted address: exactly as it is
+  ['paypal.com@evil.xyz', 'paypal.com@evil.xyz'], ['Sbi-kyc.Top', 'Sbi-kyc.Top'], ['Paypal.Com-secure.net', 'Paypal.Com-secure.net'], ['https://paypal.com@evil.xyz/', 'https://paypal.com@evil.xyz/'],
+  // followed to where it goes, wrapper inside wrapper; a search is not a redirect
+  ['https://www.google.com/url?q=https%3A%2F%2Fl.facebook.com%2Fl.php%3Fu%3Dhttps%253A%252F%252Fsecure-paypal.xyz%252F', 'https://secure-paypal.xyz/'],
+  ['https://www.google.com/search?q=https://wikipedia.org/', 'https://www.google.com/search?q=https://wikipedia.org/'],
+]) if (linksIn(text).join(' ') !== want) throw new Error(`links in '${text}': '${linksIn(text).join(' ')}', expected '${want}'`)
+{
+  const t = performance.now()
+  linksIn('a.'.repeat(30000) + ' ' + '.a-'.repeat(20000)); linksIn('http://' + 'a'.repeat(60000) + ' b')
+  if (performance.now() - t > 1000) throw new Error('links: a crafted message is slow to read: ' + (performance.now() - t))
+}
+console.log('links in a message: all OK')
