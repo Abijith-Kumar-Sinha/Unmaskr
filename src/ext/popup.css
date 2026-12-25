@@ -28,10 +28,12 @@ button{ cursor:pointer; }
 
 .stage.small{ height:292px; font-family:var(--txt); }
 .stage.small.short,.empty{ height:204px; }
+.stage.small.short{ height:222px; }
 .empty{ padding:20px 18px; }
 .empty h1{ font-size:24px; font-weight:750; line-height:1.15; letter-spacing:-.02em; margin-bottom:8px; }
 .empty p{ color:var(--muted); }
 
+.count{ padding:14px 18px 0; font-size:14px; color:var(--muted); }
 .fp{ display:flex; flex-wrap:wrap; gap:2px 8px; padding:14px 18px 0; font-size:14px; }
 
 .check{ padding:16px 18px 18px; }

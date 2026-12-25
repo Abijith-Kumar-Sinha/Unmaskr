@@ -7,8 +7,37 @@ import type { MLVerdict } from '../algorithms/mlScore'
 import type { EditOp } from '../algorithms/editDistance'
 import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, type ScoreMode, type Threat } from './storage'
 import { LETTERS } from './letters'
+import { SHORTENERS } from './links'
 import { STAGE_CSS, learned, reason, segments, unmask, type Screen } from './unmask'
 import './popup.css'
+
+// Pages anyone can write, on addresses that really are Google's, Telegram's and so on: the
+// address says nothing about who made the page.
+const ANYONE: Record<string, string> = {
+  'docs.google.com': 'Google', 'drive.google.com': 'Google', 'sites.google.com': 'Google', 'script.google.com': 'Google', 'forms.gle': 'Google',
+  'forms.office.com': 'Microsoft', 'forms.microsoft.com': 'Microsoft', 'forms.cloud.microsoft': 'Microsoft', 'onedrive.live.com': 'Microsoft', '1drv.ms': 'Microsoft',
+  't.me': 'Telegram', 'telegram.me': 'Telegram', 'wa.me': 'WhatsApp', 'chat.whatsapp.com': 'WhatsApp', 'api.whatsapp.com': 'WhatsApp',
+}
+const openHelp = () => void chrome.tabs.create({ url: 'help.html' })
+
+// One checked address, and how many there were in the pasted message.
+interface Answer { v: Verdict; official: string | null; ml: MLVerdict | null; hidden: boolean; n: number }
+const badness = (a: Answer) => (a.v.level === 'dangerous' ? 3000 : a.v.level === 'suspicious' ? 2000 : a.hidden ? 1000 : 0) + a.v.score
+const ask = (items: { op: string; input: string }[]) => chrome.runtime.sendMessage({ type: 'pg-engine', items }).catch(() => []) as Promise<unknown[]>
+
+async function check(tabHost: string | null, pasted: string | null, ml: boolean): Promise<Answer | null> {
+  const links = pasted === null ? [tabHost!] : (((await ask([{ op: 'links', input: pasted }]))?.[0] as string[] | null) ?? [])
+  const ops = ['analyze', 'official', ...(ml ? ['ml'] : [])]
+  const got = (await ask(links.flatMap((input) => ops.map((op) => ({ op, input }))))) ?? []
+  const all = links.map((link, i): Answer => {
+    const v = got[i * ops.length] as Verdict
+    return {
+      v, official: (got[i * ops.length + 1] as string) ?? null, ml: ml ? ((got[i * ops.length + 2] as MLVerdict) ?? null) : null, n: links.length,
+      hidden: pasted !== null && SHORTENERS.has(v?.host) && /[a-z]\/[^/\s]/i.test(link.replace(/^https?:\/\//i, '')),
+    }
+  }).filter((a) => a.v && (a.v.level !== 'safe' || a.v.host.includes('.'))) // 'refund@ybl' or a phone number is no link
+  return all.sort((a, b) => badness(b) - badness(a))[0] ?? null
+}
 
 const RED = '#ff6b81'
 const BLUE = '#6d9bff'
@@ -19,7 +48,7 @@ function Popup() {
   const [stats, setStats] = useState({ scanned: 0, blocked: 0 })
   const [recent, setRecent] = useState<Threat[]>([])
   const [manual, setManual] = useState('')
-  const [override, setOverride] = useState<string | null>(null)
+  const [pasted, setPasted] = useState<string | null>(null)
   const [enabled, setEnabledState] = useState(true)
   const [mode, setMode] = useState<ScoreMode>('rules')
   const [allow, setAllow] = useState<string[]>([])
@@ -35,6 +64,11 @@ function Popup() {
         if (tab?.url) {
           const u = new URL(tab.url)
           if (u.protocol === 'http:' || u.protocol === 'https:') setTabHost(u.hostname)
+          // Our own warning page: the answer is about the site it stopped.
+          if (tab.url.startsWith(chrome.runtime.getURL('blocked.html'))) {
+            const q = new URLSearchParams(u.hash.slice(1))
+            setTabHost(q.get('h') ?? new URL(q.get('u') ?? '').hostname)
+          }
         }
       } catch {
         /* ignore */
@@ -46,28 +80,17 @@ function Popup() {
     })()
   }, [])
 
-  const target = override ?? tabHost
   const allowSet = useMemo(() => new Set(allow), [allow])
-  const [verdict, setVerdict] = useState<Verdict | null>(null)
-  const [official, setOfficial] = useState<string | null>(null)
-  const [mlVerdict, setMlVerdict] = useState<MLVerdict | null>(null)
+  // undefined: not known yet; null: nothing in the pasted text is a link
+  const [answer, setAnswer] = useState<Answer | null | undefined>()
   useEffect(() => {
     let live = true
-    if (!target) return
-    const items = [{ op: 'analyze', input: target }, { op: 'official', input: target }, ...(mode === 'ml' ? [{ op: 'ml', input: target }] : [])]
-    chrome.runtime
-      .sendMessage({ type: 'pg-engine', items })
-      .then((r: unknown[] | undefined) => {
-        if (!live) return
-        setVerdict((r?.[0] as Verdict) ?? null)
-        setOfficial((r?.[1] as string) ?? null)
-        setMlVerdict(mode === 'ml' ? ((r?.[2] as MLVerdict) ?? null) : null)
-      })
-      .catch(() => {})
+    if (pasted === null && !tabHost) return
+    void check(tabHost, pasted, mode === 'ml').then((a) => { if (live) setAnswer(a) })
     return () => {
       live = false
     }
-  }, [target, mode, allow])
+  }, [tabHost, pasted, mode, allow])
 
   const report = async (registrable: string, safe: boolean) => {
     await (safe ? addAllow : removeAllow)(registrable)
@@ -83,7 +106,9 @@ function Popup() {
     await setScoreMode(m)
   }
 
-  const v = target ? verdict : null
+  const open = pasted !== null || tabHost
+  const a = open ? answer : undefined
+  const v = a?.v
   const allowed = !!v && allowSet.has(v.registrable)
   return (
     <div>
@@ -95,12 +120,19 @@ function Popup() {
 
       {!enabled && <p className="paused">Paused. Websites are not being checked.</p>}
 
-      {v ? <Stage v={v} official={official} allowed={allowed} /> : ready && !target ? (
+      {a && v ? <Stage a={a} allowed={allowed} /> : a === null ? (
         <div className="empty">
-          <h1>No website open here</h1>
-          <p>Open a website to check it, or paste a link below.</p>
+          <h1>No link in this message</h1>
+          <p>Unmaskr can only check website links. Don’t call a number or send money just because a message says so.</p>
+        </div>
+      ) : ready && !open ? (
+        <div className="empty">
+          <h1>Nothing to check here</h1>
+          <p>{enabled ? 'Unmaskr stays quiet until a site looks fake. ' : ''}Got a strange message? Paste it below.</p>
         </div>
       ) : <div className="empty" />}
+
+      {a && a.n > 1 && <p className="count">{a.n} links checked.{v!.level !== 'safe' || a.hidden ? ' This is the worst one.' : ''}</p>}
 
       {v && (v.level !== 'safe' || allowed) && (
         <div className="fp">
@@ -109,6 +141,7 @@ function Popup() {
           {allowed ? <><span>You marked this site as safe.</span><button className="link" onClick={() => report(v.registrable, false)}>Undo</button></>
             : v.homoglyphs.length > 0 ? <span>It uses disguised letters, so it can’t be marked safe.</span>
               : v.registrable ? <><span>Sure this site is fine?</span><button className="link" onClick={() => report(v.registrable, true)}>Mark it as safe</button></> : null}
+          {!allowed && <button className="link" onClick={openHelp}>I already typed something here</button>}
         </div>
       )}
 
@@ -116,16 +149,16 @@ function Popup() {
         className="check"
         onSubmit={(e) => {
           e.preventDefault()
-          if (manual.trim()) setOverride(manual.trim())
+          if (manual.trim()) setPasted(manual.trim())
         }}
       >
-        <label htmlFor="link">Not sure about a link?</label>
+        <label htmlFor="link">Not sure about a message or link?</label>
         <div>
-          <input id="link" value={manual} spellCheck={false} autoComplete="off" placeholder="Paste it here" onChange={(e) => setManual(e.target.value)} />
+          <input id="link" value={manual} spellCheck={false} autoComplete="off" placeholder="Paste all of it here" onChange={(e) => setManual(e.target.value)} />
           <button type="submit">Check</button>
         </div>
-        {override && (
-          <button type="button" className="link" onClick={() => { setOverride(null); setManual('') }}>Back to the open website</button>
+        {pasted !== null && (
+          <button type="button" className="link" onClick={() => { setPasted(null); setManual('') }}>{tabHost ? 'Back to the open website' : 'Clear'}</button>
         )}
       </form>
 
@@ -138,10 +171,18 @@ function Popup() {
             <button aria-pressed={mode === 'ml'} onClick={() => switchMode('ml')}>ML</button>
           </div>
         </div>
-        {v && (mode === 'ml' && mlVerdict ? <MLBlock v={mlVerdict} /> : <RulesBlock v={v} />)}
+        {v && (mode === 'ml' && a?.ml ? <MLBlock v={a.ml} /> : <RulesBlock v={v} />)}
         <div className="row"><span>Fakes blocked</span><b>{stats.blocked}</b></div>
         <div className="row"><span>Sites checked</span><b>{stats.scanned}</b></div>
         <div className="row"><span>Sites you visit often, also protected</span><b>{learned}</b></div>
+        {allow.length > 0 && (
+          <>
+            <h2>Sites you marked as safe</h2>
+            <ul className="recent">
+              {allow.map((d) => <li key={d}><span>{d}</span><button className="link" onClick={() => report(d, false)}>Remove</button></li>)}
+            </ul>
+          </>
+        )}
         {recent.length > 0 && (
           <>
             <h2>Recently blocked</h2>
@@ -150,16 +191,17 @@ function Popup() {
             </ul>
           </>
         )}
+        <p><button className="link" onClick={openHelp}>I typed something on a fake site</button></p>
         <p className="muted">Unmaskr can make mistakes. Always check the address bar before you enter a password or pay.</p>
       </details>
     </div>
   )
 }
 
-function Stage({ v, official, allowed }: { v: Verdict; official: string | null; allowed: boolean }) {
+function Stage({ a: { v, official, hidden }, allowed }: { a: Answer; allowed: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   // Replay only when the answer changes, not when a setting does.
-  const key = [v.host, v.level, v.score, official, allowed].join('|')
+  const key = [v.host, v.level, v.score, official, allowed, hidden].join('|')
   useEffect(() => {
     const fake = v.level !== 'safe' && v.brand
     const segs = fake ? segments(v.host, v.brand) : segments(v.host, null)
@@ -175,8 +217,13 @@ function Stage({ v, official, allowed }: { v: Verdict; official: string | null; 
           run: () => { chrome.tabs.update({ url: `https://${b.domain}/` }).then(() => window.close(), () => {}) },
         },
       })
-    } else if (v.level !== 'safe') Object.assign(s, { tone: 'amber', title: 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
+    } else if (v.level !== 'safe') Object.assign(s, { tone: v.level === 'dangerous' ? 'red' : 'amber', title: v.level === 'dangerous' ? 'This site is not what it seems' : 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
+    else if (hidden) Object.assign(s, { title: 'This short link hides where it goes', note: ['The real address shows only after it opens. Unmaskr checks that page too. If you don’t know who sent it, don’t open it.'] })
+    else if (ANYONE[v.host]) Object.assign(s, { title: 'Anyone can make a page here', note: [`The address belongs to ${ANYONE[v.host]}, but it doesn’t say who wrote this page. Never type an OTP, PIN, password or card number into it.`] })
     else if (official) Object.assign(s, { tone: 'blue', title: `This is the real ${official}`, note: ['The address is an official one.'] })
+    else if (v.tld === 'bank.in') Object.assign(s, { tone: 'blue', title: 'This is a real Indian bank address', note: ['Only banks can have an address ending in .bank.in.'] })
+    else if (v.tld === 'gov.in' || v.tld === 'nic.in') Object.assign(s, { tone: 'blue', title: 'This is a real Indian government address', note: [`Only government offices can have an address ending in .${v.tld}.`] })
+    else if (v.brand && !learned(v.brand)) Object.assign(s, { title: `This may be ${v.brand.name}’s own site`, note: [`Unmaskr can’t be sure. The address it knows is ${v.brand.domain}.`] })
     else if (allowed) Object.assign(s, { title: 'You marked this site as safe' })
     else Object.assign(s, { title: 'Nothing suspicious found', note: ['It doesn’t look like a copy of any brand Unmaskr knows. Still check before you pay.'] })
     return unmask(ref.current!, s)

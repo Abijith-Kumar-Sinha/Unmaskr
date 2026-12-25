@@ -12,69 +12,143 @@ from playwright.sync_api import sync_playwright
 
 EXT = str(pathlib.Path(__file__).resolve().parent.parent / "extension-dist")
 PAGE = "<!doctype html><title>x</title><h1>Hello</h1>"
-LINKS = PAGE + ''.join(f'<p><a href="http://{h}">link {i}</a></p>' for i, h in enumerate(
-    ["g00gle-login.xyz", "netflix-billing.vercel.app", "wikipedia.org", "my-portfolio.vercel.app",
-    'icicibank.onelink.me/x?pid=1', 'icicibank.onelink.me/x?af_r=http%3A%2F%2Fsecure-paypal.xyz%2F', 'paypal.onelink.me/x?af_r=https%3A%2F%2Fwikipedia.org%2F']))
-LOGIN = '<!doctype html><title>PayPal: log in</title><h1>PayPal</h1><form><input type="email"><input type="password"></form>'
-
-# url -> what must appear: 'block' screen, 'any' warning, or None
+A = lambda href, text='link': f'<p><a href="{href}">{text}</a></p>'
+# (link, does it get a badge?)
+BADGES = [
+    (A("http://g00gle-login.xyz"), True), (A("http://netflix-billing.vercel.app"), True), (A("http://wikipedia.org"), False),
+    (A("http://my-portfolio.vercel.app"), False), (A("http://icicibank.onelink.me/x?pid=1"), False),
+    (A("http://icicibank.onelink.me/x?af_r=http%3A%2F%2Fsecure-paypal.xyz%2F"), True),
+    (A("http://paypal.onelink.me/x?af_r=https%3A%2F%2Fwikipedia.org%2F"), True),
+    (A("https://www.google.com/url?q=https%3A%2F%2Fl.facebook.com%2Fl.php%3Fu%3Dhttps%253A%252F%252Fsecure-paypal.xyz%252F"), True),  # wrapped twice
+    (A("https://www.hdfc.bank.in/", "www.hdfcbank.com"), False),            # the bank's new address
+    (A("https://onlinesbi.sbi.bank.in/", "www.onlinesbi.sbi"), False),
+    (A("https://evil-shop.top/", "www.hdfcbank.com"), True),
+    (A("https://evil-shop.top/", "hdfc.bank.in"), True),
+    ('<div contenteditable>' + A("http://secure-paypal.xyz") + '</div>', False),  # a mail being written
+]
+PAGES = {
+    "links.example": PAGE + ''.join(h for h, _ in BADGES),
+    "/paypal-login": '<!doctype html><title>PayPal: log in</title><h1>PayPal</h1><form><input type="email"><input type="password"></form>',
+    "/hdfc-login": '<!doctype html><title>Welcome to HDFC Bank NetBanking</title><input type="password">',
+    "/school-login": '<!doctype html><title>Apple Valley School | Online Booking</title><input type="password">',
+    "/mail-login": '<!doctype html><title>Outlook</title><input type="password">',
+    "/secret-login": '<!doctype html><title>PayPal: log in</title><input type="text" style="-webkit-text-security:disc">',
+    "/form": '<!doctype html><title>x</title><form method="post" action="http://secure-paypal.xyz/posted"><button>Pay</button></form>',
+}
+# url -> what must appear: 'block' (the tab moves to our page), 'bar', or None
 CASES = {
     "http://secure-paypal.xyz/": "block",
     "http://xn--pypal-4ve.com/": "block",                 # Cyrillic a
     "http://paypal.com.account-check.xyz/": "block",
     "http://appleid-login.vercel.app/": "block",
-    "http://google.sn.cn/": "any",                         # RT-27
-    "http://g00gle-login.xyz/": "any",
+    "http://hdfc.bank.in.verify-kyc.top/": "block",        # RT-48
+    "http://google.sn.cn/": "bar",                         # RT-27
+    "http://google.sn.cn/paypal-login": "block",           # doubtful address + asks for a password
+    "http://g00gle-login.xyz/": "block",
+    "http://outlook-login.com/": "bar",
+    "http://random-shop-page.com/paypal-login": "bar",     # a brand's login on a stranger's site
+    "http://random-shop-page.com/secret-login": "bar",     # RT-54: a password box in disguise
+    "http://random-shop-page.com/school-login": None,
+    "http://mail.some-company.com/mail-login": None,
+    "http://netbanking.hdfc.bank.in/hdfc-login": None,
+    "http://192.168.1.1/paypal-login": None,               # your own network
     "http://www.google.co.in/": None,
     "http://capitalonetravel.com/": None,
     "http://my-portfolio.vercel.app/": None,
     "http://sbi.bank.in/": None,
     "http://xn--e1aybc.xn--p1acf/": None,                  # a plain Cyrillic site (RT-28)
 }
-SEEN = "() => { const e = [...document.querySelectorAll('[data-reason]')].map(x => x.dataset.reason); return e.join(' | ') }"
+SEEN = "() => [...document.querySelectorAll('[data-reason]')].map(x => x.dataset.reason).join(' | ')"
+STOPPED = "blocked.html"
 
 def main():
     bad = 0
+    def say(ok, *what):
+        nonlocal bad
+        bad += not ok
+        print("ok  " if ok else "FAIL", *what, flush=True)
     with sync_playwright() as p, tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
         ctx = p.chromium.launch_persistent_context(d, channel="chromium", headless="--headed" not in sys.argv,
             args=[f"--disable-extensions-except={EXT}", f"--load-extension={EXT}"])
-        ctx.route("**/*", lambda r: r.fulfill(content_type="text/html",
-            body=LINKS if "links.example" in r.request.url else LOGIN if "/login-page" in r.request.url else PAGE))
+        ctx.set_default_timeout(8000)
+        def serve(r):
+            r.fulfill(content_type="text/html", body=next((v for k, v in PAGES.items() if k in r.request.url), PAGE))
+        ctx.route("http*://**/*", serve)
         sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=30000)
+        badge_of = "async () => { const [t] = await chrome.tabs.query({active: true, lastFocusedWindow: true}); return t ? chrome.action.getBadgeText({tabId: t.id}) : '' }"
         page = ctx.new_page()
-        def visit(url, want):
-            page.goto(url)
+        def open_(url, pg=None):
+            try: (pg or page).goto(url, wait_until="commit")
+            except Exception as e:
+                if "ERR_ABORTED" not in str(e) and "interrupted" not in str(e): raise   # the tab was moved to our page
+        def until(f, s=6.0):
             t = time.time()
-            got = ""
-            while time.time() - t < (4 if want is None else 25) and not got:
-                page.wait_for_timeout(100); got = page.evaluate(SEEN)
-            ms = int((time.time() - t) * 1000)
-            badge = sw.evaluate("async () => { const [t] = await chrome.tabs.query({active: true, lastFocusedWindow: true}); return t ? chrome.action.getBadgeText({tabId: t.id}) : '' }")
-            ok = (not got and not badge) if want is None else got.startswith("block") if want == "block" else bool(got or badge)
-            print("ok  " if ok else "FAIL", f"{url:42} want={want} badge={badge!r} {ms} ms  {got[:90]}")
-            return ok
-        for url, want in CASES.items(): bad += not visit(url, want)
-        bad += not visit("http://random-shop-page.com/login-page", "any")   # brand-named login on a stranger's site
-        page.goto("http://links.example/"); page.wait_for_timeout(2500)
-        flags = page.evaluate("() => [...document.querySelectorAll('a')].map(a => !!(a.querySelector('.pg-flag') || a.nextElementSibling?.classList.contains('pg-flag')))")
-        ok = flags == [True, True, False, False, False, True, True]; bad += not ok
-        print("ok  " if ok else "FAIL", "link badges", flags)
-        # "Go to the real PayPal", on a page that cancels every navigation it can see
-        page.goto("http://secure-paypal.xyz/"); page.wait_for_selector("#unmaskr-host", state="attached", timeout=25000); page.wait_for_timeout(900)
-        page.evaluate("() => navigation.addEventListener('navigate', e => e.cancelable && e.preventDefault())")
-        size = page.viewport_size; page.mouse.click(300, size["height"] - 40); page.wait_for_timeout(1500)
-        ok = page.url == "https://paypal.com/"; bad += not ok
-        print("ok  " if ok else "FAIL", "go to the real site ->", page.url)
+            while not f() and time.time() - t < s: page.wait_for_timeout(50)
+            return bool(f())
+        stopped = lambda: STOPPED in page.url
+        def seen():
+            try: return page.evaluate(SEEN)
+            except Exception: return ""                     # moving between pages
+
+        for url, want in CASES.items():
+            open_(url); t = time.time()
+            if want == "block": until(stopped)
+            elif want == "bar": until(seen)
+            else: page.wait_for_timeout(1300)
+            ms = int((time.time() - t) * 1000); until(lambda: bool(sw.evaluate(badge_of)) == bool(want), 1.5); badge = sw.evaluate(badge_of)
+            got = "block" if stopped() else "bar" if seen() else None
+            say(got == want and bool(badge) == bool(want), f"{url:46} want={want} badge={badge!r} {ms} ms  {seen()[:80] if got == 'bar' else page.title() if got else ''}")
+
+        # The warning page: go back, open it anyway (this tab and site only), the real site, help
+        page.goto("http://wikipedia.org/"); open_("http://secure-paypal.xyz/a"); until(stopped)
+        page.get_by_text("Go back", exact=True).click(); say(until(lambda: "wikipedia" in page.url), "'Go back' ->", page.url)
+        open_("http://secure-paypal.xyz/a"); until(stopped); page.get_by_text("Open it anyway").click()
+        say(until(lambda: page.url == "http://secure-paypal.xyz/a"), "'Open it anyway' ->", page.url)
+        page.goto("http://secure-paypal.xyz/b"); page.wait_for_timeout(900); say(not stopped() and not seen(), "…and it stays open in this tab")
+        other = ctx.new_page(); open_("http://secure-paypal.xyz/b", other); other.wait_for_timeout(900)
+        say(STOPPED in other.url, "…but not in another tab"); other.close()
+        open_("http://xn--pypal-4ve.com/"); until(stopped); page.locator("button.go").click()
+        say(until(lambda: page.url == "https://paypal.com/"), "'Go to the real PayPal' ->", page.url)
+        open_("http://paypal.com.account-check.xyz/"); until(stopped)
+        with ctx.expect_page() as pop: page.get_by_text("I already typed something here").click()
+        pop.value.wait_for_load_state(); say("1930" in pop.value.content(), "'I already typed something here' ->", pop.value.title()); pop.value.close()
+        # A form stopped by mistake is not lost. (Answered requests skip the browser's cache, so it is
+        # sent again here; in a normal browser it comes back from the cache, or Chrome asks first.)
+        pay = ctx.new_page(); pay.goto("http://shop.example/form"); pay.click("button"); pay.wait_for_timeout(1200); was = STOPPED in pay.url
+        if was: pay.get_by_text("Open it anyway").click(); pay.wait_for_timeout(1500)
+        say(was and pay.url == "http://secure-paypal.xyz/posted", "a form that was sent is not lost ->", pay.url); pay.close()
+        # Marked as safe elsewhere, or paused, while the warning is showing: the page opens
+        open_("http://xn--pypal-4ve.com/x"); until(stopped); sw.evaluate("() => chrome.storage.local.set({pg_enabled: false})")
+        say(until(lambda: page.url == "http://xn--pypal-4ve.com/x"), "paused while stopped ->", page.url)
+        page.goto("http://google.sn.cn/"); page.wait_for_timeout(700); say(not seen(), "paused: no warning")
+        page.evaluate("() => { for (let i = 0; i < 5; i++) document.body.append(document.createElement('p')) }"); page.wait_for_timeout(1200)
+        say(not seen(), "paused: nothing comes back when the page changes")
+        sw.evaluate("() => chrome.storage.local.set({pg_enabled: true})"); say(until(seen), "switched on again: the bar is back")
+
+        page.goto("http://links.example/"); page.wait_for_timeout(1500)
+        flags = page.evaluate("() => [...document.querySelectorAll('a')].map(a => !!a.nextElementSibling?.classList.contains('pg-flag'))")
+        wrong = [h for (h, want), got in zip(BADGES, flags) if want != got]
+        say(not wrong, f"{len(flags)} link badges", wrong)
+        page.evaluate("() => { document.links[2].href = 'http://secure-paypal.xyz/' }"); 
+        say(until(lambda: page.evaluate("() => !!document.links[2].nextElementSibling?.classList.contains('pg-flag')")), "a link given a new address is checked again")
+
         # RT-45: a site "learned" by being opened often is never offered as the real one
         sw.evaluate("() => chrome.storage.local.set({pg_visits: {'sunnydale-bank.com': {count: 9, sld: 'sunnydale-bank'}}})")
-        page.goto("http://sunnyda1e-bank.com/"); page.wait_for_timeout(1500); got = page.evaluate(SEEN)
-        ok = "Check this address" in got and "real" not in got; bad += not ok
-        print("ok  " if ok else "FAIL", "learned site is not called real:", got[:110])
-        page.goto("http://reload-me.com/"); page.wait_for_timeout(500)
-        for _ in range(4): page.reload(); page.wait_for_timeout(250)
+        page.goto("http://sunnyda1e-bank.com/"); until(seen); got = seen()
+        say("Check this address" in got and "real" not in got, "learned site is not called real:", got[:110])
+        page.goto("http://reload-me.com/"); page.wait_for_timeout(400)
+        for _ in range(4): page.reload(); page.wait_for_timeout(200)
         n = sw.evaluate("async () => (await chrome.storage.local.get('pg_visits')).pg_visits['reload-me.com']?.count")
-        ok = n == 1; bad += not ok
-        print("ok  " if ok else "FAIL", "five loads in a day count as", n)
+        say(n == 1, "five loads in a day count as", n)
+
+        # The popup reads a whole message and shows its worst link
+        pop = ctx.new_page(); pop.goto(sw.url.replace("background.js", "popup.html"))
+        for text, want in [("Dear customer your SBI account is blocked. Update now http://sbi-kyc-update.xyz/a or see https://sbi.bank.in/", "This is not the real SBI"),
+                           ("Your power will be cut at 9.30 pm. Call 9876543210", "No link in this message"), ("https://docs.google.com/forms/d/x", "Anyone can make a page here"),
+                           ("https://bit.ly/3xYz", "This short link hides where it goes"), ("cybercrime.gov.in", "This is a real Indian government address")]:
+            pop.fill("#link", text); pop.get_by_role("button", name="Check").click(); pop.wait_for_timeout(500)
+            got = pop.evaluate("() => { const h = document.querySelector('h1'); return h.getAttribute('aria-label') || h.innerText }")
+            say(got == want, "popup:", text[:40], "->", got)
         ctx.close()
     print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))
 main()
