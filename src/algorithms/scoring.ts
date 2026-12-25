@@ -89,9 +89,9 @@ export function letterScriptsOf(label: string): Set<string> {
   return scripts
 }
 
-// Endings given out only to governments, armies, schools and treaty bodies. Not every
-// 'go.xx': go.it is open to anyone.
-const INSTITUTION = /^(?:gov|mil|edu|int|(?:[a-z]+\.)?(?:gov|gouv|gob|mil|edu|ac)\.[a-z]{2}|go\.(?:jp|kr|th|id|ke|tz|ug)|lg\.jp)$/
+// Endings given out only to governments, armies, treaty bodies and, where the registry
+// checks it, schools. An explicit list: go.it and edu.pl are open to anyone.
+const INSTITUTION = /^(?:gov|mil|edu|int|(?:[a-z]+\.)?(?:gov|gouv|gob|mil)\.[a-z]{2}|go\.(?:jp|kr|th|id|ke|tz|ug)|lg\.jp|ac\.(?:uk|in|jp|kr)|edu\.(?:au|in|cn|sg|hk|tw|br|tr|mx))$/
 // <name>.bank.in and the like, with something else behind it.
 const BORROWED = /(?:^|\.)((?!www\.)[^.]+\.(?:bank|fin|gov|nic)\.in)[.:/-]/
 const ASCII_ONLY = /^[\x00-\x7f]*$/
@@ -319,8 +319,10 @@ function respelt(label: string, corroborated: boolean, brands: Brand[]) {
   for (const b of brands) {
     if (corroborated && b.core.length >= 6) {
       for (let i = 0; i < parts.length; i++) {
-        for (let j = i + 2; j <= parts.length; j++) {
-          if (parts.slice(i, j).join('') === b.core) return { brand: b, word: parts.slice(i, j).join('-'), visual: false }
+        // Stops once longer than the name, so a label of many hyphens costs nothing.
+        for (let j = i, w = ''; j < parts.length && w.length < b.core.length; j++) {
+          w += parts[j]
+          if (j > i && w === b.core) return { brand: b, word: parts.slice(i, j + 1).join('-'), visual: false }
         }
       }
     }
@@ -537,8 +539,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   const userSkel = skel(userinfo)
   const decoy = ABLATE.noDecoy ? undefined : allBrands.find((b) =>
     (userinfo && (userSkel.includes(b.domain) || (b.core.length >= 4 && userSkel.includes(b.core)))) ||
-    // hsbc.com.tr is HSBC's name on a country ending, not hsbc.com glued onto something.
-    (!officialByDomain && !(!hosted && registrable.startsWith(b.domain + '.')) && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
+    // ups.com.cn is a well-known site of its own, not ups.com glued onto something. Others
+    // must be listed as the brand's (hsbc.com.tr): anyone can register paypal.com.<country>.
+    (!officialByDomain && !(!hosted && registrable.startsWith(b.domain + '.') && (b.category === 'Your site' || isPopular(registrable))) && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
       hostSkel.includes('.' + b.domain + '.') || hostSkel.includes('.' + b.domain + '-'))))
   if (decoy) {
     impersonated = decoy
@@ -568,8 +571,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // homoglyphs, the @ trick, decoy domains, brands in sub-domains, dot-splits.
   const wellKnown = !ABLATE.noPopularityGate && !homoglyphUsed && !userinfo && isPopular(registrable)
   // Names under .gov, .edu and the like go only to institutions, so a similar one there is
-  // a coincidence (trezor.gov.rs). Sub-domains are still judged: such sites get hacked.
-  const nameOk = wellKnown || (!hosted && !homoglyphUsed && !userinfo && INSTITUTION.test(tld))
+  // a coincidence (trezor.gov.rs), unless bait stands beside it. Sub-domains are still
+  // judged: such sites get hacked.
+  const nameOk = wellKnown || (!hosted && !homoglyphUsed && !userinfo && !lure.length && INSTITUTION.test(tld))
   if (impersonated || borrowed) {
     // decoy already pinned the brand; the lexical checks below are not needed
   } else if (nameOk) {

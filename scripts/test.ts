@@ -153,7 +153,7 @@ const often = [{ name: 'live', core: 'live', domain: 'live.com', category: 'Your
 for (const d of ['live.bbc.co.uk', 'weather.example.org', 'weather.com.cn']) if (analyze(d, often).level !== 'safe') throw new Error('v0.7: a learned everyday word must not flag ' + d)
 // v0.7: fakes that used to pass
 for (const d of ['hdfc-bank-login.com', 'axis-bank-login.com', 'bank-of-america-verify.com', 'income-tax-refund.in', 'paypa1center.com', 'paytrn.com', 'login.live.com.account-check.net', 'kotakbank.com.kyc-check.net',
-  'chase.com.se', 'paypal.com.be', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
+  'chase.com.se', 'chase.com.co', 'hdfcbank.com.co', 'paypal.com.be', 'hdfcbank-login.edu.pl', 'hdfcbank.edu.pl', 'hdfcbank-login.gov.rs', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
 for (const d of ['hdfc.bank.in.verify-kyc.top', 'www.hdfc.bank.in-verify.top', 'https://sbi.bank.in@evil.xyz/', 'rbi.gov.in.refund.xyz', 'cybercrime.gov.in.net', 'echallan.gov.in.pay-fine.top']) expect(d, 'dangerous', 'RT-48 borrowed address')
 if (analyze('hdfc.bank.in.verify-kyc.top').brand?.name !== 'HDFC Bank') throw new Error('RT-48: name the bank')
 for (const d of ['cybercrime.gov.in', 'www.nic.in.th', 'mybank.in', 'www.mygov.in', 'https://user@www.example.com/']) expect(d, 'safe', 'RT-48 not borrowed')
@@ -162,6 +162,7 @@ for (const d of ['google.de', 'amazon.co.uk', 'google.co.in', 'phonepe.com']) if
 { // RT-51: one link with thousands of dots must not hold the shared worker
   const t = performance.now()
   if (analyze('a.'.repeat(20000) + 'secure-paypal.xyz').level !== 'dangerous') throw new Error('RT-51: the real end of a long name')
+  analyze('a-'.repeat(120) + 'kyc.xyz')
   if (performance.now() - t > 500) throw new Error('RT-51: too slow: ' + (performance.now() - t))
   if (parseHost('192.168.29.1').registrable !== '192.168.29.1') throw new Error('RT-52: an IP address is one site')
 }
