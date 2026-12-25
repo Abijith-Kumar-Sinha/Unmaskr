@@ -541,14 +541,16 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     (userinfo && (userSkel.includes(b.domain) || (b.core.length >= 4 && userSkel.includes(b.core)))) ||
     // ups.com.cn is a well-known site of its own, not ups.com glued onto something. Others
     // must be listed as the brand's (hsbc.com.tr): anyone can register paypal.com.<country>.
-    (!officialByDomain && !(!hosted && registrable.startsWith(b.domain + '.') && (b.category === 'Your site' || isPopular(registrable))) && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
+    (!officialByDomain && !(!hosted && registrable.startsWith(b.domain + '.') && isPopular(registrable)) && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
       hostSkel.includes('.' + b.domain + '.') || hostSkel.includes('.' + b.domain + '-'))))
   if (decoy) {
     impersonated = decoy
     add(userinfo ? 'Fake address before an @' : 'Real address used as a decoy',
       userinfo
         ? `The link starts with '${userinfo}', but everything before '@' is ignored — it really goes to ${registrable}.`
-        : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`, 0.65)
+        : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`,
+      // A site you visit often may well have a country address of its own: ask, don't block.
+      !userinfo && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.') ? 0.35 : 0.65)
   }
   // The same trick with an address only banks and offices can own (hdfc.bank.in.verify-kyc.top),
   // or with one of a brand's other addresses beside bait (login.live.com.account-check.net).
@@ -559,7 +561,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   } else if (!decoy && !officialByDomain && !userinfo && (lure.length > 0 || tldSuspicious)) {
     const dotted = '.' + hostSkel
     const side = BRANDS.flatMap((b) => (b.altDomains ?? []).map((d) => ({ b, d })))
-      .find(({ d }) => d.length >= 7 && d !== 'amazonaws.com' && !registrable.startsWith(d + '.') && (dotted.includes(`.${d}.`) || dotted.includes(`.${d}-`)))
+      .find(({ d }) => d.length >= 7 && d !== 'amazonaws.com' && !(!hosted && registrable.startsWith(d + '.') && isPopular(registrable)) && (dotted.includes(`.${d}.`) || dotted.includes(`.${d}-`)))
     if (side) {
       impersonated = side.b
       add('Real address used as a decoy', `'${side.d}' is glued onto the front of ${registrable} to make it look official.`, 0.65)
