@@ -7895,6 +7895,7 @@ const HOSTING = new Set<string>([
   "codespot.com",
   "col.ng",
   "collegefan.org",
+  "com.be",
   "com.de",
   "com.ru",
   "com.se",

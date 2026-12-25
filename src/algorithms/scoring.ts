@@ -72,6 +72,7 @@ export function scriptOf(ch: string): string {
   if (c <= 127) return 'Latin'
   if (c >= 0xff00 && c <= 0xffef) return 'Full-width' // full-width 'ａ' is Script=Latin, but a disguise
   for (const [name, re] of SCRIPTS) if (re.test(ch)) return name
+  if (/[\p{scx=Hira}\p{scx=Kana}]/u.test(ch)) return 'CJK' // the long-vowel mark in コーヒー belongs to both
   return 'Unicode'
 }
 
@@ -88,6 +89,11 @@ export function letterScriptsOf(label: string): Set<string> {
   return scripts
 }
 
+// Endings given out only to governments, armies, schools and treaty bodies. Not every
+// 'go.xx': go.it is open to anyone.
+const INSTITUTION = /^(?:gov|mil|edu|int|(?:[a-z]+\.)?(?:gov|gouv|gob|mil|edu|ac)\.[a-z]{2}|go\.(?:jp|kr|th|id|ke|tz|ug)|lg\.jp)$/
+// <name>.bank.in and the like, with something else behind it.
+const BORROWED = /(?:^|\.)((?!www\.)[^.]+\.(?:bank|fin|gov|nic)\.in)[.:/-]/
 const ASCII_ONLY = /^[\x00-\x7f]*$/
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i
@@ -135,6 +141,12 @@ export function parseHost(input: string, noWild = false) {
   // so 'pay<ZWSP>pal.com' really is paypal.com — strip them the same way.
   host = host.replace(/\p{Default_Ignorable_Code_Point}/gu, '')
   host = decodeHost(host) // xn--pypal-4ve.com -> the real Unicode domain
+  // No real name is longer, and the end is the true owner. Without this a link with
+  // thousands of dots kept the one shared worker busy, switching every tab off (RT-51).
+  if (host.length > 253) host = host.slice(-253)
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) { // a bare IP address is one name, not 'site 29.1'
+    return { host, labels: [host], tld: '', sld: host, subdomains: [] as string[], lastLabel: '', registrable: host, hosted: false, wild: false, userinfo }
+  }
   const labels = host.split('.').filter(Boolean)
   // Split off the registrable label using the full Public Suffix List, so a
   // brand on any ccTLD (amazon.co.jp, google.com.ua) is read correctly.
@@ -180,7 +192,8 @@ function ownsHere(b: Brand, registrable: string, sld: string, lastLabel: string,
   // (google.github.io). Never used for trust decisions.
   if (registrableParts(registrable).hosted) return !strict && suffix === 'github.io'
   return mainstreamTld(lastLabel) && ORDINARY_SUFFIX.test(suffix) &&
-    (!strict || COMMON_TLDS.has(lastLabel) || MAJOR_CC.has(lastLabel))
+    // phonepe.biz can be bought by anyone, so off country endings a trusted name must also be a visited one
+    (!strict || MAJOR_CC.has(lastLabel) || (COMMON_TLDS.has(lastLabel) && isPopular(registrable)))
 }
 
 function isOfficial(b: Brand, registrable: string, sld: string, lastLabel: string, strict = false): boolean {
@@ -204,6 +217,9 @@ export function officialBrandOf(input: string): Brand | null {
   const { registrable, sld, lastLabel } = parseHost(input)
   return BRANDS.find((b) => isOfficial(b, registrable, sld, lastLabel, true)) ?? null
 }
+
+/** An address only a vetted bank or office can register (hdfc.bank.in, epfo.gov.in). */
+export const onVerifiedRegistry = (input: string) => VERIFIED_SUFFIXES.has(parseHost(input).tld)
 
 /** On an OAuth sign-in / consent page, the address the app will send you (and
  *  the authorization code) to: the `redirect_uri` parameter, also looked up
@@ -290,6 +306,36 @@ function differentWord(b: Brand, word: string, dist: number, strongDisguise: boo
   if (b.nearWord && dist > 0.25 && (dist > 1 || word[0] !== b.core[0])) return true
   const stem = /^(..)bank$|^(...)india$/.exec(b.core)
   return stem !== null && !strongDisguise && !word.includes(stem[1] ?? stem[2])
+}
+
+// The brand's own letters, only written differently: hyphens inside (hdfc-bank-login), a
+// digit for a letter (paypa1center) or rn / vv for m / w (rnicrosoft-auth). It must be
+// exact once undone, so ordinary names don't match.
+const DIGIT: Record<string, string> = { 0: 'o', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g' }
+function respelt(label: string, corroborated: boolean, brands: Brand[]) {
+  const parts = label.split('-')
+  const unpaired = label.replace(/rn/g, 'm').replace(/vv/g, 'w')
+  const undigit = /\d/.test(label) ? ['l', 'i'].map((one) => label.replace(/\d/g, (d) => (d === '1' ? one : DIGIT[d] ?? d))) : []
+  for (const b of brands) {
+    if (corroborated && b.core.length >= 6) {
+      for (let i = 0; i < parts.length; i++) {
+        for (let j = i + 2; j <= parts.length; j++) {
+          if (parts.slice(i, j).join('') === b.core) return { brand: b, word: parts.slice(i, j).join('-'), visual: false }
+        }
+      }
+    }
+    if (b.core.length >= 6 && !b.nearWord && !/\d/.test(b.core)) {
+      for (const u of undigit) {
+        const i = u.indexOf(b.core)
+        const was = label.slice(i, i + b.core.length)
+        if (i >= 0 && was !== b.core) return { brand: b, word: was, visual: true }
+      }
+    }
+    if (b.core.length >= 5 && !b.generic && unpaired !== label && unpaired.includes(b.core) && !label.includes(b.core)) {
+      return { brand: b, word: b.core.replace(/m/g, 'rn').replace(/w/g, 'vv'), visual: true }
+    }
+  }
+  return null
 }
 
 function misspeltWord(label: string, tokens: string[], corroborated: boolean, brands: Brand[]) {
@@ -400,7 +446,8 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   const tldSkel = skel(lastLabel)
   const tldDisguised = !ASCII_ONLY.test(lastLabel) && ASCII_ONLY.test(tldSkel) && tldSkel !== lastLabel &&
     // It must imitate a real ending: .рус folds to 'pyc', which is nothing (RT-28).
-    (COMMON_TLDS.has(tldSkel) || tldSkel.length === 2 || letterScriptsOf(lastLabel).size > 1)
+    (COMMON_TLDS.has(tldSkel) || /^[a-z]{2}$/.test(tldSkel) || // .бг folds to '6r', which is nothing either
+      letterScriptsOf(lastLabel).size > 1)
   const homoglyphUsed = mixedScript || (confusableFold && brandProximate) || tldDisguised
   const homoglyphs: Homoglyph[] = []
   if (homoglyphUsed) {
@@ -430,7 +477,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
       input, host, registrable, sld, tld, skeleton: skel(host),
       level: 'safe', score: 0, brand: officialByDomain ?? null, similarity: 1,
       distance: 0, trace: [], homoglyphs: [], ops,
-      signals: [{ label: 'Verified bank domain', detail: `Only banks and regulated financial firms can register names under .${tld} (RBI / IDRBT), so ${registrable} is not a lookalike.`, weight: 0 }],
+      signals: [/^(?:bank|fin)\./.test(tld)
+        ? { label: 'Verified bank domain', detail: `Only banks and regulated financial firms can register names under .${tld} (RBI / IDRBT), so ${registrable} is not a lookalike.`, weight: 0 }
+        : { label: 'Verified government domain', detail: `Only government offices can register names under .${tld}, so ${registrable} is not a lookalike.`, weight: 0 }],
     }
   }
 
@@ -461,7 +510,8 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   if (officialByDomain && !homoglyphUsed && !userinfo) {
     // Don't claim "official" for a brand name on an obscure country domain —
     // it is probably the brand's defensive registration, but unconfirmed.
-    const confirmed = isOfficial(officialByDomain, registrable, sld, lastLabel, true)
+    // The bare name on an ending we don't list counts only if the site is well visited.
+    const confirmed = isOfficial({ ...officialByDomain, ownsName: false }, registrable, sld, lastLabel) || (isPopular(registrable) && isOfficial(officialByDomain, registrable, sld, lastLabel, true))
     return {
       input, host, registrable, sld, tld, skeleton: skel(host),
       level: 'safe', score: 2, brand: officialByDomain, similarity: 1,
@@ -487,7 +537,8 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   const userSkel = skel(userinfo)
   const decoy = ABLATE.noDecoy ? undefined : allBrands.find((b) =>
     (userinfo && (userSkel.includes(b.domain) || (b.core.length >= 4 && userSkel.includes(b.core)))) ||
-    (!officialByDomain && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
+    // hsbc.com.tr is HSBC's name on a country ending, not hsbc.com glued onto something.
+    (!officialByDomain && !(!hosted && registrable.startsWith(b.domain + '.')) && (hostSkel.startsWith(b.domain + '.') || hostSkel.startsWith(b.domain + '-') ||
       hostSkel.includes('.' + b.domain + '.') || hostSkel.includes('.' + b.domain + '-'))))
   if (decoy) {
     impersonated = decoy
@@ -496,15 +547,33 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
         ? `The link starts with '${userinfo}', but everything before '@' is ignored — it really goes to ${registrable}.`
         : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`, 0.65)
   }
+  // The same trick with an address only banks and offices can own (hdfc.bank.in.verify-kyc.top),
+  // or with one of a brand's other addresses beside bait (login.live.com.account-check.net).
+  const borrowed = decoy ? null : (BORROWED.exec(hostSkel) ?? BORROWED.exec(userSkel + '.'))?.[1]
+  if (borrowed) {
+    impersonated = officialBrandOf(borrowed)
+    add('Borrowed address', `It starts like ${/(?:bank|fin)\.in$/.test(borrowed) ? 'a bank' : 'a government'} address, but it really belongs to ${registrable}.`, 0.65)
+  } else if (!decoy && !officialByDomain && !userinfo && (lure.length > 0 || tldSuspicious)) {
+    const dotted = '.' + hostSkel
+    const side = BRANDS.flatMap((b) => (b.altDomains ?? []).map((d) => ({ b, d })))
+      .find(({ d }) => d.length >= 7 && d !== 'amazonaws.com' && !registrable.startsWith(d + '.') && (dotted.includes(`.${d}.`) || dotted.includes(`.${d}-`)))
+    if (side) {
+      impersonated = side.b
+      add('Real address used as a decoy', `'${side.d}' is glued onto the front of ${registrable} to make it look official.`, 0.65)
+    }
+  }
 
   // Popularity gate: a top-100k site's own name is not judged by name similarity
   // (kodak.com, oneindia.com, paypay.ne.jp). Structural tricks still count:
   // homoglyphs, the @ trick, decoy domains, brands in sub-domains, dot-splits.
   const wellKnown = !ABLATE.noPopularityGate && !homoglyphUsed && !userinfo && isPopular(registrable)
-  if (impersonated) {
+  // Names under .gov, .edu and the like go only to institutions, so a similar one there is
+  // a coincidence (trezor.gov.rs). Sub-domains are still judged: such sites get hacked.
+  const nameOk = wellKnown || (!hosted && !homoglyphUsed && !userinfo && INSTITUTION.test(tld))
+  if (impersonated || borrowed) {
     // decoy already pinned the brand; the lexical checks below are not needed
-  } else if (wellKnown) {
-    // name-similarity checks skipped for a well-known site
+  } else if (nameOk) {
+    // name-similarity checks skipped for a well-known site or an institution
   } else if (skelCoreBrand && !exactCoreBrand) {
     impersonated = skelCoreBrand
     add('Skeleton matches a brand', `'${sld}' normalises to '${skelCoreBrand.core}' — a disguised copy of ${skelCoreBrand.name}.`, 0.4)
@@ -599,8 +668,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // The whole label is too far from any brand, so compare its words, and the label
   // with bait stripped off its ends. A digit/letter swap alone is enough; any other
   // typo needs corroboration.
-  if (!impersonated && !wellKnown && !ABLATE.noTokenFuzzy) {
-    const hit = misspeltWord(sldSkel, tokens, lure.length > 0 || tldSuspicious || homoglyphUsed || /^www|com$/.test(sldSkel), allBrands)
+  if (!impersonated && !borrowed && !nameOk && !ABLATE.noTokenFuzzy) {
+    const hit = respelt(sldSkel, lure.length > 0 || tldSuspicious, allBrands) ??
+      misspeltWord(sldSkel, tokens, lure.length > 0 || tldSuspicious || homoglyphUsed || /^www|com$/.test(sldSkel), allBrands)
     if (hit) {
       impersonated = hit.brand
       add('Misspelt brand in the name', `'${hit.word}' inside '${sld}' is a misspelling of '${hit.brand.core}' (${hit.brand.name}).`, hit.visual ? 0.45 : 0.4)
@@ -613,7 +683,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   const subWords = subdomains.flatMap((x) => skel(x).split(/[-_]+/))
   const subBait = lure.length > 0 || tldSuspicious
   const subBrand = allBrands.find((b) => b.core.length >= 4 && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
-    ? !b.generic || subBait
+    // Companies run their own GitHub at github.<their site>, and a learned name is often a
+    // plain word (live, weather, office).
+    ? !(b.generic || b.core === 'github' || b.category === 'Your site') || subBait
     // Very long machine names (DNS noise) are skipped unless they carry bait.
     // On a popular site that is not a hosting service, only a whole word counts
     // (amazonses.indeed.com is Indeed's own machine).

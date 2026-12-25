@@ -12,7 +12,7 @@ const [icann, priv] = raw.split('// ===BEGIN PRIVATE DOMAINS===')
 // Hosting suffixes: places where anyone can put a page under their own name
 // (vercel.app, github.io). Each customer is its own site, exactly as browsers treat
 // them. The list's private section, plus free hosts it lacks, seen in live phishing.
-const EXTRA_HOSTING = ['weebly.com', 'weeblysite.com', 'godaddysites.com', 'glitch.me', 'surge.sh', 'mystrikingly.com',
+const EXTRA_HOSTING = ['com.be', 'weebly.com', 'weeblysite.com', 'godaddysites.com', 'glitch.me', 'surge.sh', 'mystrikingly.com',
   'canva.site', '000webhostapp.com', 'webador.com', 'ukit.me', 'jimdosite.com', 'site123.me', 'wordpress.com', 'forms.app',
   'wcomhost.com', 'dweb.link', 'ipfs.dweb.link', 'cf-ipfs.com', 'ipfs.cf-ipfs.com', 'w3s.link', 'ipfs.w3s.link',
   'nftstorage.link', 'ipfs.nftstorage.link', 'infura-ipfs.io', 'ipfs.infura-ipfs.io', 'xsph.ru', 'swtest.ru', 'plesk.page',

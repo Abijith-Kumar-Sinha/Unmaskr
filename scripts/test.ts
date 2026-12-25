@@ -146,6 +146,25 @@ for (const d of ['chaser.com.au', 'npcil.co.in', 'switch.org', 'twitchcon.net', 
 for (const d of ['g00gle-login.xyz', 'g00gle-verify.com', 'secure-paypa1-login.com', 'faacebookcom.com', 'wwwinstagram.com', 'amazon699.net', 'usps-redelivery.com']) expect(d, 'flag', 'v0.5 misspelt or glued brand')
 // Ordinary words and names that only look close.
 for (const d of ['pineapple.com', 'cloud.kg', 'revolutionrace.nl', 'golfbooking.net', 'purchase.org', 'telegraf.al', 'amazonialodge.com', 'capitalonetravel.com', 'xn--e1aybc.xn--p1acf']) expect(d, 'safe', 'v0.5 ordinary name')
+// v0.7: false alarms on real sites
+for (const d of ['netbanking.hdfc.bank.in', 'omni.axis.bank.in', 'hsbc.com.tr', 'www.ups.com.cn', 'www.amazon.com.be', 'kotak811.com', 'www.bankofbaroda.com', 'easemytrip.ae', 'nlcindia.in', 'axabank.be',
+  'コーヒー.com', 'スーパー.jp', 'пример.бг', 'trezor.gov.rs', 'ups.edu', 'github.intuit.com', '192.168.29.1']) expect(d, 'safe', 'v0.7 real site')
+const often = [{ name: 'live', core: 'live', domain: 'live.com', category: 'Your site' }, { name: 'weather', core: 'weather', domain: 'weather.com', category: 'Your site' }]
+for (const d of ['live.bbc.co.uk', 'weather.example.org', 'weather.com.cn']) if (analyze(d, often).level !== 'safe') throw new Error('v0.7: a learned everyday word must not flag ' + d)
+// v0.7: fakes that used to pass
+for (const d of ['hdfc-bank-login.com', 'axis-bank-login.com', 'bank-of-america-verify.com', 'income-tax-refund.in', 'paypa1center.com', 'paytrn.com', 'login.live.com.account-check.net', 'kotakbank.com.kyc-check.net',
+  'chase.com.se', 'paypal.com.be', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
+for (const d of ['hdfc.bank.in.verify-kyc.top', 'www.hdfc.bank.in-verify.top', 'https://sbi.bank.in@evil.xyz/', 'rbi.gov.in.refund.xyz', 'cybercrime.gov.in.net', 'echallan.gov.in.pay-fine.top']) expect(d, 'dangerous', 'RT-48 borrowed address')
+if (analyze('hdfc.bank.in.verify-kyc.top').brand?.name !== 'HDFC Bank') throw new Error('RT-48: name the bank')
+for (const d of ['cybercrime.gov.in', 'www.nic.in.th', 'mybank.in', 'www.mygov.in', 'https://user@www.example.com/']) expect(d, 'safe', 'RT-48 not borrowed')
+if (officialBrandOf('phonepe.biz') || analyze('phonepe.biz').signals[0].label === 'Official domain') throw new Error('RT-49: a name anyone can buy is not official')
+for (const d of ['google.de', 'amazon.co.uk', 'google.co.in', 'phonepe.com']) if (!officialBrandOf(d)) throw new Error('RT-49: still official: ' + d)
+{ // RT-51: one link with thousands of dots must not hold the shared worker
+  const t = performance.now()
+  if (analyze('a.'.repeat(20000) + 'secure-paypal.xyz').level !== 'dangerous') throw new Error('RT-51: the real end of a long name')
+  if (performance.now() - t > 500) throw new Error('RT-51: too slow: ' + (performance.now() - t))
+  if (parseHost('192.168.29.1').registrable !== '192.168.29.1') throw new Error('RT-52: an IP address is one site')
+}
 console.log('red-team regressions: all OK')
 
 // What the block screen reveals: [what it looks like>what it is].
