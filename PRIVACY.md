@@ -1,6 +1,6 @@
 # Unmaskr — Privacy Policy
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-27_
 
 **Short version: Unmaskr does everything on your device and uploads nothing.
 There are no servers, no accounts, no tracking, and no third parties. Your browsing
@@ -15,8 +15,9 @@ looks at, what it stores, and what it does **not** do.
 
 ## What Unmaskr accesses, and why
 
-- **The address (hostname) of pages you visit.** Unmaskr reads the domain of the
-  current page and of links on the page, compares it against a built-in list of
+- **The address of pages you visit.** Unmaskr reads the domain of the current page and
+  of links on the page (and, on sign-in pages, the full address, to see where the
+  sign-in sends you), compares it against a built-in list of
   protected brands using string algorithms, and shows a verdict (safe / suspicious /
   dangerous). This analysis happens **entirely in your browser, in real time.**
 - **A few page signals, to catch fake login pages.** On the page you are viewing it
@@ -25,6 +26,8 @@ looks at, what it stores, and what it does **not** do.
   in it* —, the **text of links** (does a link that says `hdfcbank.com` really go
   there?), and the addresses of embedded frames and pop-up "sign-in windows". These
   checks run locally and nothing they see is stored or sent.
+- **A message or link you paste into the popup.** It is checked for web addresses on
+  your device and forgotten when the popup closes.
 - It does **not** read what you type, your passwords, cookies, files or browsing
   history.
 - The detection engine ships with **offline reference lists** inside the extension:
@@ -35,13 +38,15 @@ looks at, what it stores, and what it does **not** do.
 
 ## What is stored, and where
 
-- **Visit counts**, kept in `chrome.storage.local` **on your device only.** After you
-  visit a site a few times it becomes one of "your sites," so Unmaskr can also flag
-  look-alikes of the sites *you* use.
-- **Local stats** (sites scanned, threats blocked, recent threats) and your settings
-  (on/off, scoring mode) — also stored locally.
-- **Sites you report as safe** ("Mark it as safe" in the popup), so Unmaskr stops
-  flagging them — stored locally, removable with Undo.
+All of it is in Chrome's own extension storage, **on your device only**:
+
+- **The names of up to 300 sites you open, and on how many days.** After a few days a
+  site becomes one of "your sites", so Unmaskr can also warn about look-alikes of the
+  sites *you* use. Sites opened in private (incognito) windows are not recorded.
+- **Counters** (sites checked, fakes stopped) and **the last 8 fakes stopped**.
+- **Sites you marked as safe**, removable one by one in the popup, and your settings.
+- **For the current browser session only:** the address of a page that was stopped, so
+  "Go back" and "Open it anyway" work. Chrome drops this when it closes.
 - This data **never leaves your device.** It is not synced, transmitted, or backed up
   by Unmaskr.
 
@@ -60,13 +65,21 @@ looks at, what it stores, and what it does **not** do.
   read each page's address (and the addresses of links on it) to check for look-alikes
   in real time. This access is used *only* for on-device detection; no page data is
   transmitted. Unmaskr does **not** request the `tabs` permission.
-- **`storage`** — to keep your local visit counts (at most one per site per day), stats, and settings on your device.
+- **`storage`** — to keep the lists and settings described above on your device.
 
 ## Your control
 
 - **Turn it off anytime** with the on/off switch in the popup.
-- **Clear all stored data** by removing the extension (Chrome deletes its local
-  storage), or by clearing the extension's site data in Chrome settings.
+- **Clear your history** (sites opened, counters, recent fakes) with "Clear my history"
+  under Details in the popup.
+- **Erase everything** by removing the extension. Clearing Chrome's browsing data does
+  *not* erase it.
+
+## Chrome Web Store policy
+
+Unmaskr's use of information complies with the
+[Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
+including the Limited Use requirements.
 
 ## Changes & contact
 

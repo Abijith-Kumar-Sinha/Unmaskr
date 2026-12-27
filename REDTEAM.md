@@ -260,6 +260,51 @@ now need a second clue. That is a deliberate trade for fewer false alarms.
 
 ---
 
+## 6c. v0.7 follow-up (2026-12-28)
+
+v0.7 moves the red warning off the hostile page and onto the extension's own page. Two review
+rounds (an attacker's view, an everyday user's view, a code reader's view, each finding checked by
+a second reviewer or a test) and the automated security reviews found the issues below. All are
+fixed; each has an assert in `scripts/test.ts` or a case in `scripts/e2e.py`.
+
+| ID | Finding | Fix |
+|----|---------|-----|
+| RT-48 | An address only a bank or office can own, glued to the front of another (`hdfc.bank.in.verify-kyc.top`, `cybercrime.gov.in.net`), was only a warning or nothing. | Read as a borrowed address: stopped. |
+| RT-49 | Anyone can buy `phonepe.biz`, and it read as "the real PhonePe". Our own list named `gpay.app`, which was never registered. | A brand's name on an open ending is official only if it is one of the 100,000 most-visited sites. The list was checked against DNS and the registries. |
+| RT-50 | The warning was drawn inside the hostile page, so every defence was a race against that page. | The tab is moved to the extension's own page. The in-page screen stays as a fallback where Chrome does not allow the move (private windows). |
+| RT-51 | One link with thousands of dots kept the shared worker busy: a fake opened in another tab showed no warning for 30 s. | Long names are cut to the part that decides; 10,000 dots take about 7 ms instead of 9 s. |
+| RT-52 | IP addresses were cut in half, so marking `192.168.29.1` as safe also cleared strangers' addresses. | An IP address is one site, and is never learned. |
+| RT-53 | A page that changes constantly, is rewritten with `document.write`, or reveals its password box by a style change never got the login check. | The checks run at a steady pace however busy the page is, and again when a field is focused. |
+| RT-54 | A text box drawn as dots is a password box in disguise; invisible or Cyrillic letters in the title hid the brand. | Masked boxes of any type count, and titles go through the same look-alike table as addresses. |
+| RT-55 | SVG pages got no warning, and a page could mark its links as "already checked" or swap a link's address after the check. | Warnings are drawn on any document type; what has been checked is remembered by the extension, not in the page. |
+| RT-56 | A wrapper inside a wrapper, `google.co.in/url`, Facebook and DuckDuckGo redirects hid a fake link. | Known redirect addresses are unwrapped, several layers deep. |
+| RT-57 | `10.evil.com` counted as a home-network address and skipped the login check. | Only complete private IP addresses and local names do. |
+| RT-58 | The first version of the Outlook / Office 365 / Gmail rules skipped sub-domains and SharePoint altogether (`outlook-login.evil.xyz`). | Skipped only when no bait word stands beside the name and the ending is not a throwaway one. |
+| RT-59 | Opening hundreds of other sites could push the user's regular sites out of the protected list. | Regular sites have their own places in it. |
+| RT-60 | Removing or replacing the page's root element pushed the yellow bar off. | The guard follows the new root, and repeated removal leads to the red page. |
+| RT-61 | A title padded with invisible characters hid the brand behind the length limit. | Cleaned before it is cut. |
+| RT-62 | A fake pop-up's address bar filled in by script was missed after the extension stopped reading what people type, and marking it editable hid it too. | Read-only boxes are read as shown; an editable area is skipped only once someone has typed in it. |
+| RT-63 | A row of emoji in a pasted message could keep the popup's checker busy for ever. | Trimmed character by character; asserted in the tests. |
+| RT-64 | After FAQ pages stopped counting as "hiding the warning", a see-through overlay or a dialog could cover the yellow bar, or make a click land on "Dismiss". | The bar is raised again whenever the page opens a dialog or pop-over, and under a dialog only the button to the real site works. |
+
+The reviews also found that some warnings were wrong for honest sites, which matters as much:
+sign-in pages that only mention a brand ("Sign in with Google"), bank sister sites (SBI Mutual
+Fund, HSBC Kuwait), FAQ pages accused of "hiding our warning", and a "Go back" button that closed
+the tab when the page before was slow to load.
+
+**Fuzzer** on the 169-brand set (6,069 attacks): **9.3 %** bypass (v0.6 on 165 brands: 8.6 %);
+benign controls 0 / 489. The rise comes from the four new mail names, which need a second clue. The
+structural attacks stay at 0 %.
+
+**Not covered:** the planned third attack round against the finished warning page did not run to the
+end. What stands behind that page is the browser test and the two rounds above.
+
+**New residual risk.** In a private window Chrome does not let an extension show its own page, so the
+warning is still drawn inside the fake there. A page inside a closed web component can hide its
+password box from the login check. An `inert` page leaves our yellow bar visible but its buttons dead.
+
+---
+
 ## 7. Reproduce
 
 ```bash

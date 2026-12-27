@@ -7,16 +7,16 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-24, v0.5):** 165 brands. On held-out data the rules
-catch 93.6 % of live phishing that names a protected brand (v0.4: 72.1 %; the gain is the longer
-brand list) and 80.4 % of registered lookalikes (v0.4: 84.1 %), with 0.103 % false warnings on
-180,000 ordinary sites (v0.4: 0.098 %). Free-hosting customers are judged separately, digit swap +
-lure is caught (`g00gle-login.xyz`), and a browser test (`scripts/e2e.py`) covers the real
-extension. The IEEE paper describes v0.4.
+**Current state (2026-12-28, v0.7):** 169 brands. On held-out data the rules catch 93.6 % of live
+phishing that names a protected brand, with 0.093 % false warnings on 180,000 ordinary sites (v0.6:
+0.103 %). A clear fake is moved to the extension's own warning page; the popup reads a whole pasted
+message; a help page says what to do after typing something, by country. `scripts/e2e.py` tests the real
+extension in a browser. The IEEE paper describes v0.4.
 
-**Next:** Chrome Web Store (needs a developer account and 1280×800 screenshots); false warnings
-on newly popular sites (0.112 % against v0.4's 0.087 %); one-letter typos of short names (`hsbc`);
-Indic-script spoofing; learned substitution costs; a user study of the explanations.
+**Next:** Chrome Web Store (needs a developer account, 1280×800 screenshots and a new icon); decide
+whether "learn the sites I visit" should be a switch that starts off (the store's 2026 rules ask for a
+clear yes); Hindi and Kannada wording, checked by a native speaker; one-letter typos of short names
+(`hsbc`); Indic-script spoofing; a user study of the explanations.
 
 *Earlier state (2026-06-14):* rule engine 99.7 % recall / 92.5 % precision / 0 block-FPs;
 Tier-1 ML hybrid trained + cross-validated (ROC-AUC 0.9998, F1 97.2 %); on/off switch +

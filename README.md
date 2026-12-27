@@ -13,7 +13,7 @@ Attackers register domains that imitate trusted brands (`icic1bank.com`, or `pay
 3. Finds embedded brands with **Horspool's string matching**.
 4. Fuses the signals into an **explainable verdict** — impersonated brand, the exact trick, and a 0–100 risk score.
 
-Delivered as a browser extension that colours the toolbar badge, shows a **full-screen block page** on dangerous sites, flags **dangerous links inline** on any page, and keeps a **local protection dashboard**.
+Delivered as a browser extension that stays quiet on ordinary sites, moves the tab to a **full-page warning** on clear fakes, shows a **yellow bar** on doubtful ones, labels **bad links** on any page, and reads a **whole pasted SMS or WhatsApp message** in its popup.
 
 **Algorithms / DAA mapping:** Dynamic Programming (Unit IV) · Horspool string matching (Unit III) · Unicode skeleton normalization (Transform-and-Conquer).
 
@@ -25,7 +25,9 @@ Delivered as a browser extension that colours the toolbar badge, shows a **full-
 - Detect lookalike domains from the string alone (typos, digit-swaps, homoglyphs, sub-domain tricks, brand + lure words).
 - Decode `xn--` (Punycode/IDN) domains before analysis.
 - Real-time, per-tab verdict shown via toolbar badge.
-- Full-screen warning on dangerous sites; top bar on suspicious sites.
+- Full-page warning on dangerous sites, on the extension's own page; yellow bar on suspicious sites.
+- Check a pasted message and show its worst link in plain words.
+- Say what to do after typing something on a fake site, for the user's country.
 - Scan and flag dangerous links **within** a page before the user clicks.
 - Explainable output: impersonated brand, transformation, risk score.
 - Learn the user's frequently-visited domains and protect lookalikes of those.
@@ -40,26 +42,26 @@ Delivered as a browser extension that colours the toolbar badge, shows a **full-
 
 ---
 
-## Results (v0.5, from `scripts/eval/bench.ts` — method and caveats in [`EVALUATION.md`](EVALUATION.md) §0)
+## Results (v0.7, from `scripts/eval/bench.ts` — method and caveats in [`EVALUATION.md`](EVALUATION.md) §0)
 
-| Held-out test half | v0.5 rules | v0.4 rules | v0.5 ML mode | Chrome's rule* |
+| Held-out test half | v0.7 rules | v0.6 rules | v0.7 ML mode | Chrome's rule* |
 |---|---|---|---|---|
-| Live phishing that names a protected brand (4,518 hosts) | **93.6 %** | 72.1 % | 72.4 % | 17.1 % |
-| Registered lookalikes (2,291) | 80.4 % | **84.1 %** | 93.4 % | 66.3 % |
-| All live phishing, any kind (62,939 hosts) | 9.4 % | 5.8 % | 7.2 % | 1.7 % |
-| False warnings, 180,000 ordinary sites | 0.103 % | **0.098 %** | 0.237 % | 0.023 % |
-| False warnings, 103,933 newly popular sites | 0.112 % | **0.087 %** | 0.199 % | 0.033 % |
-| False warnings, full host names people look up | **0.243 %** | 0.546 % | 0.298 % | 0.334 % |
-| False blocks, 180,000 ordinary sites | 6 | 2 | 142 | — |
+| Live phishing that names a protected brand (4,518 hosts) | **93.6 %** | 93.6 % | 72.4 % | 17.2 % |
+| Registered lookalikes (2,265) | 81.6 % | 81.4 % | 94.0 % | 67.2 % |
+| All live phishing, any kind (62,938 hosts) | **9.7 %** | 9.4 % | 7.4 % | 1.7 % |
+| False warnings, 180,000 ordinary sites | **0.093 %** (168) | 0.103 % (185) | 0.251 % | 0.024 % |
+| False warnings, 103,933 newly popular sites | 0.105 % (109) | 0.104 % (108) | 0.244 % | 0.036 % |
+| False warnings, full host names people look up | **0.226 %** (141) | 0.242 % (151) | 0.301 % | 0.334 % |
+| False blocks, 180,000 ordinary sites | 4 | 6 | 147 | — |
 
 \* reimplemented from Chromium source, configured in Chrome's favour.
 
-**How to read it.** v0.5 protects 165 brands instead of 79, and that is where the gain on live
-phishing comes from: on the 79 older brands it catches 94.7 % (v0.4: 94.3 %), on the 86 new ones
-90.1 % (v0.4: 0.1 %). The price is slightly more false warnings on ordinary sites and slightly
-fewer registered lookalikes. "All live phishing" is low by design: most phishing hosts imitate no
-brand in their address, and Unmaskr judges the address.
-Real pages: no false warning on 211 pages (Tranco top 300 + Indian sites).
+**How to read it.** v0.7 changed the address rules a little: slightly fewer false warnings, slightly
+more fakes caught, on data no rule was tuned on. Most of its work is on the page and in the popup,
+which this table does not measure. "All live phishing" is low by design: most phishing hosts imitate
+no brand in their address, and Unmaskr judges the address.
+Real pages: 125 of 177 sites loaded (Tranco top 150 + Indian sites), no bar and no red page; two
+amber labels on Yahoo's own feedback link, since fixed.
 
 ## 3. Current Implementation
 
@@ -74,11 +76,14 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 | Optional ML mode | `features.ts`, `mlScore.ts` | Explainable logistic regression over 20 engine features (popup Rules ⇄ ML toggle, see [`ML.md`](ML.md)) |
 
 **Extension layers**
-- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), per-tab badge, protection stats, learns history. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
-- `content.ts` — lightweight (~41 KB, no engine inside): block screen (dangerous, tamper-resistant top-layer overlay) / top bar (suspicious) / in-page link scanner, plus page-level checks added in v0.3.0: a password/OTP field on a page that names a brand it isn't, fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages.
+- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), moves a dangerous tab to `blocked.html`, sets the badge, learns the sites you open. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
+- `blocked.ts` — the red warning page. It is the extension's own page, so the fake can't cover, change or remove it. Go to the real site, go back, "I already typed something here", or open it anyway (this tab and site only).
+- `content.ts` — lightweight (~42 KB, no engine inside): yellow bar, link labels, and page checks: a login page that names a brand it isn't (`signin.ts`), fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages. It also holds a tamper-resistant block screen for private windows, where Chrome does not allow the move.
+- `links.ts` — finds the addresses in a pasted message and unwraps redirect links.
+- `help.ts` — what to do now, by country (India, US, UK, Canada, Australia, Singapore, UAE, or anywhere else).
 - `unmask.ts` — the "unmask" screen shared by the block screen and the popup: it first shows the address the fake wants you to read, then the false letters fall off and show what is really there. Text is drawn as shapes (`letters.ts`, made by `scripts/make-letters.py`) so a page cannot swap the font of a warning.
-- `popup.tsx` — a plain answer for the open tab, a box to check any link, and a Details section with the score, reasons, letter alignment, Rules/ML, counters and recent blocks.
-- `storage.ts` — visit counts, trusted-site learning, stats, recent threats (`chrome.storage.local`).
+- `popup.tsx` — a plain answer for the open tab, a box for any link or whole message, the sites you marked as safe, and a Details section with the score, reasons, letter alignment, Rules/ML, counters and recent fakes.
+- `storage.ts` — sites opened (up to 300), counters, recent fakes, safe list (`chrome.storage.local`).
 
 ---
 
@@ -105,8 +110,13 @@ unmaskr/
 │   │   └── publicSuffix.ts    # Public Suffix List rules + registrable parser (generated)
 │   ├── ext/
 │   │   ├── background.ts      # service worker (badge, stats, learning)
-│   │   ├── content.ts         # block screen + top bar + link scanner
-│   │   ├── popup.tsx / .css / .html   # popup dashboard
+│   │   ├── blocked.ts / .html # the red warning page
+│   │   ├── content.ts         # yellow bar + link labels + page checks
+│   │   ├── signin.ts          # whose name is in a sign-in page's title
+│   │   ├── links.ts           # links in a message, redirect wrappers
+│   │   ├── unmask.ts          # the animated address (red page and popup)
+│   │   ├── help.ts / .html    # typed something on a fake site? steps by country
+│   │   ├── popup.tsx / .css / .html   # popup
 │   │   ├── storage.ts         # chrome.storage helpers
 │   │   └── manifest.json      # MV3 manifest
 │   ├── App.tsx                # dev web demo (checker)
@@ -135,9 +145,9 @@ unmaskr/
 
 **No external/HTTP APIs — everything runs locally.**
 
-- **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage.local`, `chrome.runtime`.
+- **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage` (local and session), `chrome.runtime`.
 - **Web platform APIs:** `String.prototype.normalize('NFKD')`, `URL`, `MutationObserver`, Shadow DOM (`attachShadow`).
-- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 165 protected brands with their official domains.
+- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 169 protected brands with their official domains.
 
 **Build commands**
 ```bash
@@ -152,13 +162,12 @@ python scripts/e2e.py    # browser test on the dev build (needs playwright)
 
 ## 7. Known Bugs / Limitations
 
-- **Finite brand list** — 165 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
+- **Finite brand list** — 169 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
-- **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, and reviews and our own checks of v0.5 another 16 (all fixed; fuzzer bypass 8.6 % on the 165-brand set, mostly one-letter typos of short or word-like names); it also lists the accepted residual risks.
-- **Block page is dismissible** — "Open it anyway" lets a determined user proceed (by design).
-- **Stats may slightly over-count** on pages that fire multiple navigation events.
-- **Local-file scanning** requires enabling "Allow access to file URLs" for the extension.
-- **Chrome's own IDN guard** can intercept navigation to famous homoglyph domains before the content script runs (mitigated via Punycode decoding + the popup checker + a `#unmaskr-test=` demo hook).
+- **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, reviews and our own checks of v0.5 and v0.6 another 21, and two review rounds of v0.7 17 more (all fixed; fuzzer bypass 9.3 % on the 169-brand set, mostly one-letter typos of short or word-like names, 0 % for the structural tricks); it also lists the accepted residual risks.
+- **The warning can be passed** — "Open it anyway" lets a determined user proceed (by design), in that tab and on that site only.
+- **Private windows** — Chrome does not let an extension show its own page there, so the warning is drawn inside the fake page instead.
+- **Chrome's own IDN guard** can intercept navigation to famous homoglyph domains before the content script runs (the popup checker and the dev build's `#unmaskr-test=` demo hook still show our verdict).
 
 ---
 

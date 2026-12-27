@@ -23,8 +23,8 @@ EXTRA = ["https://www.hdfcbank.com", "https://www.icicibank.com", "https://www.s
 
 COLLECT = """() => {
   const out = {block: null, bar: null, links: []}
-  const h = document.getElementById('unmaskr-host'); if (h) out.block = h.dataset.reason || 'block'
-  const b = document.getElementById('unmaskr-bar'); if (b) out.bar = b.dataset.reason || 'bar'
+  if (location.pathname === '/blocked.html') out.block = document.title  // the tab was moved to our own warning page
+  for (const e of document.querySelectorAll('[data-reason]')) { const w = e.dataset.reason; out[w.startsWith('bar:') ? 'bar' : 'block'] = w }
   for (const a of document.querySelectorAll('a[data-pg]')) {
     const f = a.nextElementSibling
     out.links.push({kind: a.dataset.pg, label: f ? f.textContent : '', why: f ? f.title : '', href: a.href.slice(0, 200), text: (a.textContent || '').trim().slice(0, 80)})
@@ -39,7 +39,10 @@ CONTROL = "http://secure-paypal.xyz/"
 async def look(ctx, url, rec):
     page = await ctx.new_page()
     try:
-        await page.goto(url, timeout=25000, wait_until="domcontentloaded")
+        try:
+            await page.goto(url, timeout=25000, wait_until="domcontentloaded")
+        except Exception as e:
+            if "ERR_ABORTED" not in str(e) and "interrupted" not in str(e): raise  # the tab was moved
         await page.wait_for_timeout(4500)  # content script + MutationObserver rescans
         rec.update(await page.evaluate(COLLECT))
         rec["final"] = page.url

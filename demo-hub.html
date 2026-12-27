@@ -111,19 +111,29 @@
     </tbody>
   </table>
 
+  <!-- ───────────────────────────── 2b. v0.7 ───────────────────────────── -->
+  <h2>New in v0.7</h2>
+  <p class="sub" style="margin-bottom:10px">A clear fake is now moved to Unmaskr's own page, which the fake can't touch. On that page, try <b>I already typed something here</b>: the steps follow your country.</p>
+  <div class="chips">
+    <a class="chip dang" target="_blank" rel="noopener" href="demo.html#unmaskr-test=hdfc.bank.in.verify-kyc.top">Borrowed bank address<small>hdfc.bank.in.verify-kyc.top · red page</small></a>
+    <a class="chip dang" target="_blank" rel="noopener" href="demo.html#unmaskr-test=cybercrime.gov.in.net">Borrowed police address<small>cybercrime.gov.in.net · red page</small></a>
+    <a class="chip warn" target="_blank" rel="noopener" href="demo.html#unmaskr-test=outlook-login.com">Outlook copy<small>outlook-login.com · yellow bar</small></a>
+    <a class="chip" target="_blank" rel="noopener" href="demo.html#unmaskr-test=netbanking.hdfc.bank.in">The real HDFC NetBanking<small>netbanking.hdfc.bank.in · nothing</small></a>
+  </div>
+
   <!-- ───────────────────────────── 3. Popup checker ───────────────────────────── -->
-  <h2>3 · Try these in the popup's “Not sure about a link?” box</h2>
+  <h2>3 · Try these in the popup's “Not sure about a message or link?” box</h2>
   <div class="card copyrow" id="copyrows">
+    <code>Dear customer, your SBI account is blocked. Update now http://sbi-kyc-update.xyz/a or see https://sbi.bank.in/</code><button data-copy="Dear customer, your SBI account is blocked. Update now http://sbi-kyc-update.xyz/a or see https://sbi.bank.in/">Copy</button>
+    <div class="exp">A whole message: it checks both links and shows the worst → <b class="bad">This is not the real SBI</b>.</div>
     <code>pаypal.com</code><button data-copy="pаypal.com">Copy</button>
-    <div class="exp">Cyrillic “а” → <b class="bad">Likely phishing, 85</b>. Notice there is no “Mark it as safe” button: a disguised domain can't be whitelisted by a mis-click (RT-08).</div>
+    <div class="exp">Cyrillic “а” → <b class="bad">This is not the real PayPal</b>. There is no “Mark it as safe” here: a disguised address can't be cleared by a mis-click (RT-08).</div>
     <code>https://hdfcbank.com@secure-check.xyz/login</code><button data-copy="https://hdfcbank.com@secure-check.xyz/login">Copy</button>
-    <div class="exp">The “@” username trick → <b class="bad">Likely phishing, 92</b>: it really goes to secure-check.xyz (RT-01).</div>
-    <code>paytm-upi.com</code><button data-copy="paytm-upi.com">Copy</button>
-    <div class="exp">Payments brand + a word → <b style="color:#f3c98a">Suspicious, 55</b> (v0.2.0: safe).</div>
-    <code>paypal.ws</code><button data-copy="paypal.ws">Copy</button>
-    <div class="exp">Brand on an obscure country domain → safe, but labelled “Brand name on a country domain”, not “Official” (RT-18).</div>
-    <code>paypal.com</code><button data-copy="paypal.com">Copy</button>
-    <div class="exp">The real one → <b class="good">Looks safe, “Official domain”</b>. Switch the popup to <b>ML</b> to show the explainable signal bars.</div>
+    <div class="exp">The “@” trick → <b class="bad">This is not the real HDFC Bank</b>: it really goes to secure-check.xyz (RT-01).</div>
+    <code>https://docs.google.com/forms/d/x</code><button data-copy="https://docs.google.com/forms/d/x">Copy</button>
+    <div class="exp">Really Google's address, but → <b style="color:#f3c98a">Anyone can make a page here</b>.</div>
+    <code>https://www.hdfcbank.com</code><button data-copy="https://www.hdfcbank.com">Copy</button>
+    <div class="exp">The real one → <b class="good">This is the real HDFC Bank</b>. Open <b>Details</b> for the score and the Rules/ML switch.</div>
   </div>
 
 </div>

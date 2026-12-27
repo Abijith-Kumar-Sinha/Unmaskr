@@ -54,7 +54,7 @@ const neg = all.slice(100000).filter((_, i) => (half === 'dev' ? i % 5 === 1 : i
 // sub-domains and free hosting, which bare Tranco domains never do.
 const phish = new Set(lines('raw/phishdb/active.txt'))
 const hosts = lines('raw/umbrella.txt').filter((h, i) => i % 16 === (half === 'dev' ? 0 : 2) && h.includes('.') && !phish.has(h))
-const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 1) : []
+const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 2) : [] // v0.5 used 1, v0.7 used 2; 0 is left
 const twist: { d: string; fam: string }[] = []
 const seen = new Set<string>()
 for (const l of lines('dnstwist44/all.csv')) {
