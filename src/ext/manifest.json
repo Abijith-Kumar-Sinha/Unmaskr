@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unmaskr - Lookalike Domain Detector",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Warns you when a website only pretends to be your bank, a shop or another site you trust. Works on your device, sends nothing.",
   "minimum_chrome_version": "119",
   "permissions": ["storage"],
@@ -14,12 +14,14 @@
     "default_title": "Unmaskr",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },

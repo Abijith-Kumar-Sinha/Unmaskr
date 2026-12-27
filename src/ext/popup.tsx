@@ -112,6 +112,7 @@ function Popup() {
   return (
     <div>
       <header className="hd">
+        <img src="icons/icon48.png" alt="" width="26" height="26" />
         <span className="name">Unmaskr</span>
         <span className="state">{enabled ? 'On' : 'Paused'}</span>
         <button className="switch" role="switch" aria-checked={enabled} aria-label="Protection" onClick={toggle} />

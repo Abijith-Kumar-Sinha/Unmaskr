@@ -7,13 +7,13 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-28, v0.7):** 169 brands. On held-out data the rules catch 93.6 % of live
+**Current state (2026-12-28, v0.8):** 169 brands. On held-out data the rules catch 93.6 % of live
 phishing that names a protected brand, with 0.093 % false warnings on 180,000 ordinary sites (v0.6:
 0.103 %). A clear fake is moved to the extension's own warning page; the popup reads a whole pasted
 message; a help page says what to do after typing something, by country. `scripts/e2e.py` tests the real
 extension in a browser. The IEEE paper describes v0.4.
 
-**Next:** Chrome Web Store (needs a developer account, 1280×800 screenshots and a new icon);
+**Next:** Chrome Web Store (icon, screenshots and package are ready; needs a developer account);
 Hindi and Kannada wording, checked by a native speaker; one-letter typos of short names
 (`hsbc`); Indic-script spoofing; a user study of the explanations.
 

@@ -129,9 +129,9 @@ narrow host list. Access is used solely for local detection; nothing is sent any
 
 | Asset | Spec | Status |
 |-------|------|--------|
-| Icon | 128×128 PNG | ✅ `icons/icon128.png` |
+| Icon | 128×128 PNG | ✅ `icons/icon128.png` (from `icons/icon.svg` by `scripts/make-icons.py`) |
 | Screenshots | 1280×800 or 640×400, 1–5 | ✅ five, made by `scripts/store-shots.py` (run it again after any change to the look) |
-| Small promo tile | 440×280 | ⬜ optional |
+| Small promo tile | 440×280 | ✅ made by `scripts/make-icons.py` |
 | Privacy policy URL | public link | ✅ `PRIVACY.md` (host on GitHub) |
 
 ---
