@@ -33,6 +33,7 @@ PAGES = {
     "/school-login": '<!doctype html><title>Apple Valley School | Online Booking</title><input type="password">',
     "/mail-login": '<!doctype html><title>Outlook</title><input type="password">',
     "/secret-login": '<!doctype html><title>PayPal: log in</title><input type="text" style="-webkit-text-security:disc">',
+    "/faq": '<!doctype html><title>Help</title>' + '<details><summary>Q</summary>A</details>' * 12,
     "/typed": '<!doctype html><title>x</title><div style="position:fixed"><input id="t"><input id="p" type="password"><iframe src="/frame"></iframe></div>',
     "/form": '<!doctype html><title>x</title><form method="post" action="http://secure-paypal.xyz/posted"><button>Pay</button></form>',
 }
@@ -113,7 +114,10 @@ def main():
         say(until(lambda: page.url == "https://paypal.com/"), "'Go to the real PayPal' ->", page.url)
         open_("http://paypal.com.account-check.xyz/"); until(stopped)
         with ctx.expect_page() as pop: page.get_by_text("I already typed something here").click()
-        pop.value.wait_for_load_state(); say("1930" in pop.value.content(), "'I already typed something here' ->", pop.value.title()); pop.value.close()
+        pop.value.wait_for_load_state(); say("Call your bank" in pop.value.content(), "'I already typed something here' ->", pop.value.title())
+        want = {"IN": "1930", "US": "reportfraud.ftc.gov", "GB": "159", "CA": "reportcyberandfraud.canada.ca", "AU": "cyber.gov.au", "SG": "1799", "AE": "u.ae", "": "Tell the police"}
+        wrong = [k for k, w in want.items() if pop.value.select_option("select", k) is None or w not in pop.value.inner_text("ol")]
+        say(not wrong and pop.value.locator("option").count() == len(want), "the help page has steps for each country", wrong); pop.value.close()
         # A form stopped by mistake is not lost. (Answered requests skip the browser's cache, so it is
         # sent again here; in a normal browser it comes back from the cache, or Chrome asks first.)
         pay = ctx.new_page(); pay.goto("http://shop.example/form"); pay.click("button"); pay.wait_for_timeout(1200); was = STOPPED in pay.url
@@ -153,6 +157,14 @@ def main():
         pop.get_by_text("Mark it as safe").click(); say(until(lambda: page.url == "http://secure-paypal.xyz/pop"), "…'Mark it as safe' there opens the site ->", page.url); pop.close()
         sw.evaluate("() => chrome.storage.local.remove('pg_allow')")
         pop, got = over("http://random-shop-page.com/paypal-login", seen); say(got == "Be careful on this page", "popup over a yellow-bar page ->", got); pop.close()
+        # Refreshing the warning page: the popup still knows it
+        open_("http://secure-paypal.xyz/f5"); until(stopped); page.reload(); page.wait_for_timeout(800)
+        with ctx.expect_page() as got: sw.evaluate("() => { chrome.tabs.create({url: 'popup.html', active: false}) }")
+        got.value.wait_for_selector("h1"); got.value.wait_for_timeout(600); h = got.value.evaluate(H1); say(h == "This is not the real PayPal", "popup after F5 on the warning ->", h); got.value.close()
+        # An ordinary FAQ list under the yellow bar is not 'hiding our warning'
+        page.goto("http://google.sn.cn/faq"); until(seen); page.evaluate("async () => { for (const d of document.querySelectorAll('details')) { d.open = true; await new Promise(r => setTimeout(r, 60)) } }"); page.wait_for_timeout(900)
+        say(not stopped() and bool(seen()), "opening every answer of a FAQ keeps the yellow bar only")
+        open_("http://random-shop-page.com/paypal-login"); until(seen)
         # A bar that was closed stays closed when another site is marked as safe
         page.keyboard.press("Tab"); page.keyboard.press("Tab"); page.keyboard.press("Enter"); page.wait_for_timeout(500); gone = not seen()
         sw.evaluate("() => chrome.storage.local.set({pg_allow: ['some-other-site.com']})"); page.wait_for_timeout(1200)
@@ -167,6 +179,8 @@ def main():
         # The popup reads a whole message and shows its worst link
         pop = ctx.new_page(); pop.goto(sw.url.replace("background.js", "popup.html"))
         for text, want in [("Dear customer your SBI account is blocked. Update now http://sbi-kyc-update.xyz/a or see https://sbi.bank.in/", "This is not the real SBI"),
+                           ("Pay only at *https://www.hdfcbank.com* and never share an OTP", "This is the real HDFC Bank"), ("swiggy@icici", "No link in this message"),
+                           ("SBI: visit https://www.sbi.co.in or join https://t.me/sbi_help", "Anyone can make a page here"),
                            ("Your power will be cut at 9.30 pm. Call 9876543210", "No link in this message"), ("https://docs.google.com/forms/d/x", "Anyone can make a page here"),
                            ("https://bit.ly/3xYz", "This short link hides where it goes"), ("cybercrime.gov.in", "This is a real Indian government address")]:
             pop.fill("#link", text); pop.get_by_role("button", name="Check").click(); pop.wait_for_timeout(500)

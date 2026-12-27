@@ -17,6 +17,7 @@ await esbuild.build({
     content: 'src/ext/content.ts',
     popup: 'src/ext/popup.tsx',
     blocked: 'src/ext/blocked.ts',
+    help: 'src/ext/help.ts',
   },
   bundle: true,
   outdir: OUT,

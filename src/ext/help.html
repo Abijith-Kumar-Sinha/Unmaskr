@@ -10,13 +10,15 @@
       *{ box-sizing:border-box; margin:0; padding:0; }
       body{ background:#000; color:#fff; font:500 clamp(17px,1.5vw,21px)/1.5 Archivo,system-ui,sans-serif; padding:clamp(28px,6vh,72px) clamp(20px,6vw,96px); }
       h1{ font-size:clamp(34px,6vw,84px); font-weight:800; line-height:1.03; letter-spacing:-.025em; max-width:13em; text-wrap:balance; }
-      ol{ list-style:none; margin-top:clamp(32px,7vh,80px); }
+      label{ display:block; margin-top:clamp(20px,4vh,44px); color:#c3c8d4; }
+      select{ font:inherit; color:#fff; background:#000; border:0; border-bottom:1px solid #fff; padding:.2em 0; cursor:pointer; }
+      ol{ list-style:none; margin-top:clamp(20px,4vh,44px); }
       li{ border-top:1px solid #333947; padding:clamp(18px,3vh,30px) 0; display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:6px 40px; align-items:baseline; }
       h2{ font-size:clamp(24px,3vw,42px); font-weight:800; line-height:1.1; letter-spacing:-.02em; }
       li p{ max-width:38em; text-wrap:pretty; }
       a{ color:inherit; text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:.16em; }
       a:hover{ text-decoration-thickness:3px; }
-      a:focus-visible{ outline:3px solid #ffc02e; outline-offset:4px; }
+      a:focus-visible,select:focus-visible{ outline:3px solid #ffc02e; outline-offset:4px; }
       footer{ border-top:1px solid #333947; padding-top:clamp(18px,3vh,30px); color:#c3c8d4; }
       footer p + p{ margin-top:.5em; }
       @media (max-width:760px){ li{ grid-template-columns:1fr; } }
@@ -25,16 +27,13 @@
   <body>
     <main>
       <h1>Typed something on a fake site? Do this now.</h1>
-      <ol>
-        <li><h2>Call <a href="tel:1930">1930</a></h2><p>It is the government’s free cyber fraud helpline in India. If money has gone, tell them the amount, the time and the transaction number.</p></li>
-        <li><h2>Call your bank</h2><p>Use the number on the back of your card, never one from a message or a web search. Ask them to block the card or net banking.</p></li>
-        <li><h2>Change the password</h2><p>Do it on the real site, and anywhere else you use the same one.</p></li>
-        <li><h2>File a complaint at <a href="https://cybercrime.gov.in/">cybercrime.gov.in</a></h2><p>Keep the complaint number. Do this and tell your bank within 5 days: refund rules can depend on it.</p></li>
-      </ol>
+      <label>Steps for <select></select></label>
+      <ol></ol>
       <footer>
         <p>Anyone who offers to get your money back for a fee is another cheat.</p>
-        <p>Nothing lost, only a suspicious message? Report it at <a href="https://sancharsaathi.gov.in/sfc/">sancharsaathi.gov.in</a>.</p>
+        <p id="message"></p>
       </footer>
     </main>
+    <script src="help.js"></script>
   </body>
 </html>
