@@ -337,16 +337,23 @@ function askingForSecrets(root: ParentNode = document): boolean {
 // while neither the page nor the iframe belongs to that brand. (A genuine
 // embed — a YouTube player captioned "youtube.com" — has the iframe on the
 // brand's own domain, so it is skipped.)
-const typedIn = new WeakSet<EventTarget>()
-// (Keys and pastes, not 'input': a page's own execCommand makes trusted input events.)
-for (const t of ['keydown', 'paste']) addEventListener(t, (e) => { if (e.isTrusted && (e.target as HTMLElement).isContentEditable) typedIn.add(e.target!) }, true)
-const typed = (el: Element | null): boolean => !!el && (typedIn.has(el) || typed(el.parentElement))
+// Where a person is typing: only the element at the caret, never the whole editable area around
+// it, or one key press would excuse a fake address bar put there later. (Keys and pastes, not
+// 'input': a page's own execCommand makes trusted input events. 'Process': Hindi and other IMEs.)
+const typedIn = new WeakSet<Element>()
+const atCaret = () => {
+  const n = getSelection()?.anchorNode
+  const el = n instanceof Element ? n : n?.parentElement
+  if (el) typedIn.add(el)
+}
+addEventListener('keydown', (e) => { if (e.isTrusted && (e.target as HTMLElement).isContentEditable && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || e.key === 'Process' || e.isComposing)) atCaret() }, true)
+addEventListener('paste', (e) => { if (e.isTrusted && (e.target as HTMLElement).isContentEditable) setTimeout(atCaret) }, true)
 
 function addressBarIn(box: Element, frame: Element): string | null {
   const els = box.querySelectorAll('div,span,p,input,b,strong')
   for (let i = 0; i < els.length && i < 300; i++) {
     const el = els[i]
-    if (el.contains(frame) || el.closest('a') || ((el as HTMLElement).isContentEditable && typed(el))) continue
+    if (el.contains(frame) || el.closest('a') || ((el as HTMLElement).isContentEditable && typedIn.has(el))) continue
     if (!(el.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
     // What the page wrote in the box, never what a person typed.
     const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.readOnly || el.disabled ? el.value : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
