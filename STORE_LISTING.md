@@ -130,7 +130,7 @@ narrow host list. Access is used solely for local detection; nothing is sent any
 | Asset | Spec | Status |
 |-------|------|--------|
 | Icon | 128×128 PNG | ✅ `icons/icon128.png` |
-| Screenshots | 1280×800 or 640×400, 1–5 | ⬜ needed: red page, yellow bar, link label, popup on a real bank, a pasted message |
+| Screenshots | 1280×800 or 640×400, 1–5 | ✅ five, made by `scripts/store-shots.py` (run it again after any change to the look) |
 | Small promo tile | 440×280 | ⬜ optional |
 | Privacy policy URL | public link | ✅ `PRIVACY.md` (host on GitHub) |
 
