@@ -58,15 +58,19 @@ export function linksIn(text: string): string[] {
   if (!t) return []
   const out = new Set<string>()
   const alone = !/\s/.test(t) && !/[^/]https?:\/\//i.test(t) // one address, not a message
+  // An email address or a UPI ID (swiggy@icici) is no link. 'paypal.com@evil.xyz' is.
+  const local = alone && t.match(/^([^\s@/:]+)@[^\s@/:]+$/)?.[1]
+  if (local && !(local.includes('.') && KNOWN.test(local.slice(local.lastIndexOf('.') + 1).toLowerCase()))) return []
   for (const m of alone ? [t] : t.match(LINK) ?? []) {
     for (let s of alone ? [m] : m.split(/,(?=https?:)/i)) {
+      // Marks around an address: “…”, (…), and WhatsApp's *bold* and _italic_. No address ends in one.
+      s = s.replace(/^[^\p{L}\p{N}[]+|(?:[^\p{L}\p{M}\p{N}/=&%#+\]-]|\p{Extended_Pictographic})+$/gu, '')
       if (!alone) {
-        s = s.replace(/[.,;:!?…।'"”’)\]]+$/u, '')
         // 'www.sbi-kyc.top.Thank you': a missing space after the full stop.
         const stuck = s.match(/^((?:https?:\/\/)?[^/?#]*\.[^./?#]+)\.(\p{Lu}\p{Ll}+)$/u)
         if (stuck && !KNOWN.test(stuck[2].toLowerCase())) s = stuck[1]
         // 'SBI.For' and 'pm.Call' are missing spaces too, not addresses.
-        if (!/^(?:https?:|www\.)/i.test(s) && !s.includes('/') && !isRealEnding(s)) continue
+        if (!/^(?:https?:|www\.)/i.test(s) && !isRealEnding(s.split(/[/:?#]/)[0], /[/?#]/.test(s))) continue
       }
       try {
         const u = /^https?:/i.test(s) && new URL(s)
@@ -82,9 +86,10 @@ export function linksIn(text: string): string[] {
 }
 // ponytail: common endings only, the list of all 1,400 isn't worth its size. A bare name (no
 // http, www or /) on another ending is not picked out of a message.
-const KNOWN = /^(?:[a-z]{2}|com|org|net|info|biz|xyz|top|online|site|shop|store|club|live|app|dev|page|link|click|icu|vip|life|world|today|space|website|tech|cloud|digital|support|help|center|email|finance|loan|bank|pro|mobi|bond|sbs|cfd|cyou|buzz|monster|rest|fun|work|win|bid|men|date|review|sbi|jobs|name|asia|[^\x00-\x7f]+)$/
-function isRealEnding(host: string): boolean {
+const KNOWN = /^(?:[a-z]{2}|com|org|net|info|biz|xyz|top|online|site|shop|store|club|live|app|dev|page|link|click|icu|vip|life|world|today|space|website|tech|cloud|digital|support|help|center|email|finance|loan|bank|pro|mobi|bond|sbs|cfd|cyou|buzz|monster|rest|fun|work|win|bid|men|date|review|sbi|jobs|name|asia|\P{ASCII}+)$/u
+function isRealEnding(host: string, path: boolean): boolean {
   const end = host.slice(host.lastIndexOf('.') + 1)
   if (/^\p{Lu}\p{Ll}/u.test(end)) return /^(?:com|net|org|info|xyz|top|online|site|shop|app|icu|vip)$/i.test(end) // 'SBI.Click here'
-  return KNOWN.test(end.toLowerCase()) && !/^[\d.]+$/.test(host)
+  // 'Rs.500/-' and 'Ref.No.12/2026' are not addresses; 'evil.zip/a' is.
+  return path ? !/^\d+$/.test(end) || /^\d+(?:\.\d+){3}$/.test(host) : KNOWN.test(end.toLowerCase()) && !/^[\d.]+$/.test(host)
 }

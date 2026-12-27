@@ -95,11 +95,11 @@ export const learned = (b: Brand | null) => b?.category === 'Your site'
 export function reason(v: Pick<Verdict, 'homoglyphs' | 'brand' | 'signals'>, segs: Seg[]): string {
   if (v.homoglyphs.length === 1) return 'The marked letter comes from another alphabet. It only looks like a normal one.'
   if (v.homoglyphs.length) return 'The marked letters come from another alphabet. They only look like normal ones.'
+  if (learned(v.brand)) return `It looks like ${v.brand!.domain}, a site you visit often. Check which one you meant.`
   const runs = segs.filter((s) => typeof s !== 'string')
   if (runs.length === 1 && runs[0].m.length === 1 && runs[0].t.length === 1) {
     return `That is ${/\d/.test(runs[0].t) ? 'the number' : 'the letter'} ${runs[0].t}, not the letter ${runs[0].m}.`
   }
-  if (learned(v.brand)) return `It looks like ${v.brand!.domain}, a site you visit often. Check which one you meant.`
   return v.brand ? `The real address is ${v.brand.domain}.` : v.signals[0]?.detail ?? ''
 }
 
@@ -109,7 +109,7 @@ export function blockWords(v: Verdict | null, segs: Seg[], o: { secrets?: boolea
   if (o.hiding && v?.level !== 'dangerous') {
     return { title: 'This page tried to hide our warning', real, note: ['An honest page has no reason to do that. Don’t type a password, OTP or card number into it.'] as Kids }
   }
-  const title = !real ? 'This site is not what it seems' : `This ${v!.level === 'dangerous' ? 'is not' : 'may not be'} the real ${real.name}`
+  const title = learned(v?.brand ?? null) ? 'Check this address' : !real ? 'This site is not what it seems' : `This ${v!.level === 'dangerous' ? 'is not' : 'may not be'} the real ${real.name}`
   const note: Kids = o.secrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []
   note.push(`${v ? reason(v, segs) : ''} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim())
   return { title, real, note }

@@ -20,6 +20,7 @@ const BADGE: Record<Level, { text: string; color: string }> = {
 // re-scan (e.g. the demo hook blocks on example.com, whose own domain is safe)
 // must not paint over the red block badge. Cleared when the tab loads afresh.
 const blockedTabs = new Set<number>()
+const warnedTabs = new Set<number>() // showing the yellow bar
 
 // The popular-sites list ships as a file, not inside this script (a 1.3 MB literal
 // made the browser slow to start the worker). Every verdict waits for it; if it
@@ -129,7 +130,7 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean, 
   // Don't downgrade a tab that's actively showing a block screen (the overlay's
   // red badge is authoritative) unless this scan is itself dangerous.
   // Nor clear a page's own warning ('!'): a badge lasts only until the tab moves, so it is about this page.
-  const keep = v.level === 'safe' && !allow.has(v.registrable) && (await chrome.action.getBadgeText({ tabId }).catch(() => '')) === BADGE.suspicious.text
+  const keep = v.level === 'safe' && !allow.has(v.registrable) && ((await chrome.action.getBadgeText({ tabId }).catch(() => '')) === BADGE.suspicious.text || warnedTabs.has(tabId))
   if (!keep && !(blockedTabs.has(tabId) && v.level !== 'dangerous')) {
     chrome.action.setBadgeText({ tabId, text: b.text }).catch(() => {})
     chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {})
@@ -150,7 +151,7 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean, 
 
 chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
   // A fresh load starting clears any prior block state for this tab.
-  if (info.status === 'loading') blockedTabs.delete(tabId)
+  if (info.status === 'loading') { blockedTabs.delete(tabId); warnedTabs.delete(tabId) }
   if (info.status === 'complete') checkTab(tabId, tab.url, true, tab.incognito)
   else if (info.status === 'loading' || info.url) checkTab(tabId, info.url ?? tab.url, false, tab.incognito)
 })
@@ -178,6 +179,7 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onMessage.addListener((msg, sender) => {
   const tabId = sender.tab?.id
   if (msg?.type !== 'pg-warn' || tabId == null || blockedTabs.has(tabId)) return
+  warnedTabs.add(tabId)
   chrome.action.setBadgeText({ tabId, text: BADGE.suspicious.text }).catch(() => {})
   chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.suspicious.color }).catch(() => {})
 })
@@ -218,7 +220,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     void chrome.storage.session.set({ [onceKey(tabId, msg.host)]: true }).then(() => sendResponse(true), () => sendResponse(false))
     return true
   }
-  if (msg?.type === 'pg-shown') showBlocked(tabId) // moving the tab cleared its badge
+  if (msg?.type === 'pg-shown') { // moving the tab cleared its badge
+    showBlocked(tabId)
+    void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, host: msg.host, at: 'leaving', t: Date.now() } }))
+  }
   if (msg?.type === 'pg-hid') void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, at: 'hid', t: Date.now() } }))
   // 'Go back' with nothing to go back to: a link that opened its own tab.
   if (msg?.type === 'pg-leave') void (tab.openerTabId != null ? chrome.tabs.remove(tabId) : chrome.tabs.update(tabId, { url: 'chrome://newtab/' })).catch(() => {})
@@ -299,7 +304,7 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
     case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
     case 'allowed': return ctx.allow.has(parseHost(input).registrable) || onVerifiedRegistry(input)
     case 'ml': res = predictML(input); break
-    case 'plain': return input.replace(/[^\x00-\x7f]/gu, (c) => (/\p{L}/u.test(c) ? skeleton(c) : c)) // look-alike letters in a page's title
+    case 'plain': return input.replace(/\P{ASCII}/gu, (c) => (/\p{L}/u.test(c) ? skeleton(c) : c)) // look-alike letters in a page's title
     case 'links': return linksIn(input) // a pasted message, never kept
     case 'letters': return LETTERS // the block screen's drawn letters
     default: return null

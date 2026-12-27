@@ -25,10 +25,16 @@ const send = (msg: object) => chrome.runtime.sendMessage(msg).catch(() => null)
 // History is [page before, dangerous page, this page]. If there was no page before
 // (a link that opened its own tab), the worker closes the tab or shows a new-tab page.
 let ours = false // leaving through one of our own buttons
+let going = false // the browser has started to leave
+addEventListener('beforeunload', () => (going = true))
 const goBack = () => {
+  if (going) return
   ours = true
-  history.go(-2)
-  setTimeout(() => send({ type: 'pg-leave' }), 600)
+  // Pressed again for the same page: the one before it is a 'you are being redirected' page. Go one further.
+  const n = sessionStorage.at === url ? +sessionStorage.n + 1 : 2
+  Object.assign(sessionStorage, { at: url, n })
+  history.go(-n)
+  setTimeout(() => going || send({ type: 'pg-leave' }), 600) // nothing to go back to (a slow page is not nothing)
 }
 // Back to the page itself rather than its address: the browser usually still has it, so
 // a payment or a form stopped by mistake is not lost.
@@ -39,7 +45,6 @@ const goOn = () => {
 }
 
 async function main() {
-  void send({ type: 'pg-shown' })
   if ((await chrome.storage.local.get('pg_enabled'))['pg_enabled'] === false) return goOn() // paused just now
   const [v] = ((await send({ type: 'pg-engine', items: [{ op: 'analyze', input: host }] })) ?? []) as Verdict[]
   const segs = segments(v?.host || host, v?.brand ?? null)
@@ -72,5 +77,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
 })
 // Tells the worker the browser's own Back button may be next (see leave() there).
 addEventListener('pagehide', () => void send({ type: 'pg-hid', url: ours ? '' : url }))
-addEventListener('pageshow', () => (ours = false))
+addEventListener('pageshow', () => { ours = going = false; void send({ type: 'pg-shown', url, host }) })
 void main()

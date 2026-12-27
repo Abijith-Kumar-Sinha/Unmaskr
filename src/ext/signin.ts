@@ -5,7 +5,7 @@ import { BRANDS, type Brand } from '../data/brands'
 export const LOCAL = /^(?:localhost|(?:127|10)(?:\.\d+){3}|(?:192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d+){2}|\[(?:::1\]|f[cde])[^\]]*\]?|[^.[]+|(?:[^.]+\.)+(?:local|lan|home|internal|localhost|home\.arpa))$/
 
 // What a sign-in page's title says besides the name.
-const SIGN_IN_WORDS = /\b(?:log|sign|in|into|on|up|login|signin|logon|to|or|of|for|your|my|the|a|an|is|id|account|accounts|welcome|secure|official|site|website|online|net ?banking|internet|mobile|personal|corporate|retail|banking|web|app|home|verify|verification|confirm|security|update|kyc|password|payment|payments|parcel|tracking|please|and|continue|portal|customer|user|page|join|now|india|with|access|sso|limited|community)\b/giu
+const SIGN_IN_WORDS = /\b(?:log|sign|in|into|on|up|login|signin|logon|to|or|of|for|your|my|the|a|an|is|id|account|accounts|welcome|secure|official|site|website|online|net ?banking|internet|mobile|personal|corporate|retail|banking|web|app|home|verify|verification|confirm|security|update|kyc|password|payment|payments|parcel|tracking|please|and|continue|portal|customer|user|page|join|now|india|with|access|sso|limited|community|track|package|delivery|shipment)\b/giu
 const tidy = (s: string) => s.replace(/[^\p{L}\p{N}\p{M}&.' ]+/gu, ' ').replace(/\s+/g, ' ').trim().toLowerCase()
 const whole = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, flags)
 
@@ -16,11 +16,13 @@ const whole = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.r
  *  names never count: every company's own webmail page says Outlook. `strict` asks every
  *  name for a whole part: a well-known site may well write about Netflix. */
 export function brandInTitle(raw: string, strict = false): Brand | null {
-  const text = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+  let text = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+  // Other banks' names that contain one of ours; and 'Sign in with Google', 'Pay using Paytm'.
+  text = text.replace(/\b(?:reserve|development|import|industrial|exim) bank of india\b|\b(?:with|via|using|by)\s+[\p{L}\p{N}]+/giu, ' ')
   const parts = text.split(/\s[-–—]\s|[|•·:»,!]+/).map((x) => tidy(tidy(x).replace(SIGN_IN_WORDS, ' ')).replace(/^\.|(?:\.(?:com|in|co|net|org))+$/g, ''))
   return BRANDS.find((b) => {
     if (b.category === 'Mail') return false
-    if (strict || b.generic || b.common || b.name === 'Steam' || b.name === 'Discord') return parts.includes(tidy(b.name)) || (!b.generic && b.core.length >= 5 && parts.includes(b.core))
-    return whole(b.name, b.name.length === 3 ? 'u' : 'iu').test(text) || (b.core.length >= 5 && whole(b.core, 'iu').test(text))
+    if (strict || b.generic || b.common || /^(?:Steam|Discord|UPS)$/.test(b.name)) return parts.includes(tidy(b.name)) || (!b.generic && b.core.length >= 5 && parts.includes(b.core))
+    return whole(b.name, b.name.length === 3 || b.name === 'BHIM' ? 'u' : 'iu').test(text) || (b.core.length >= 5 && whole(b.core, 'iu').test(text))
   }) ?? null
 }

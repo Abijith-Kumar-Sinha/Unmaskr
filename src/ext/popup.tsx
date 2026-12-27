@@ -15,7 +15,7 @@ const openHelp = () => void chrome.tabs.create({ url: 'help.html' })
 
 // One checked address, and how many there were in the pasted message.
 interface Answer { v: Verdict; official: string | null; ml: MLVerdict | null; hidden: boolean; n: number }
-const badness = (a: Answer) => (a.v.level === 'dangerous' ? 3000 : a.v.level === 'suspicious' ? 2000 : a.hidden ? 1000 : 0) + a.v.score
+const badness = (a: Answer) => (a.v.level === 'dangerous' ? 3000 : a.v.level === 'suspicious' ? 2000 : a.hidden ? 1000 : ANYONE[a.v.host] ? 500 : a.official || /^(?:bank|gov|nic)\.in$/.test(a.v.tld) ? -100 : 0) + a.v.score
 const ask = (items: { op: string; input: string }[]) => chrome.runtime.sendMessage({ type: 'pg-engine', items }).catch(() => []) as Promise<unknown[]>
 
 async function check(tabHost: string | null, pasted: string | null, ml: boolean): Promise<Answer | null> {

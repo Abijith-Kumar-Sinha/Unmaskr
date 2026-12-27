@@ -216,12 +216,18 @@ for (const [text, want] of [
   linksIn('a.'.repeat(30000) + ' ' + '.a-'.repeat(20000)); linksIn('http://' + 'a'.repeat(60000) + ' b')
   if (performance.now() - t > 1000) throw new Error('links: a crafted message is slow to read: ' + (performance.now() - t))
 }
+for (const [t, want] of Object.entries({
+  'Pay only at *https://www.hdfcbank.com* and never share an OTP': 'www.hdfcbank.com', '_https://www.irctc.co.in_': 'www.irctc.co.in', 'Shop https://www.amazon.in\u{1F449} big sale': 'www.amazon.in',
+  '(www.hdfcbank.com)': 'www.hdfcbank.com', '\u201cwww.hdfcbank.com\u201d': 'www.hdfcbank.com', 'https://www.hdfcbank.com!': 'www.hdfcbank.com', 'visit sbi-kyc.xyz?id=22 now': 'sbi-kyc.xyz',
+  'Your a/c is debited with Rs.500/- on 12/12/2026.': '', 'swiggy@icici': '', 'ramesh@okaxis': '', 'sbi.kyc.officer@gmail.com': '', 'paypal.com@evil.xyz': 'evil.xyz',
+})) { const got = linksIn(t).map((x) => analyze(x).host).join(); if (got !== want) throw new Error(`links in '${t}': '${got}', expected '${want}'`) }
 console.log('links in a message: all OK')
 
 // ── Sign-in pages: whose name is in the title? ──
 import { LOCAL, brandInTitle } from '../src/ext/signin'
 for (const t of ['Online Booking | Patient sign in', 'General Ledger - Log in', 'Apple Valley School District - Parent login', 'Red Apple Orchard | Member login', 'Chase High School | Staff login',
-  'Steam deck tips and tricks | Forum - Sign in', 'Discover the library - Sign in', 'Outlook', 'Outlook Web App', 'my sbi notes - sign in', 'Sign in', '']) {
+  'Steam deck tips and tricks | Forum - Sign in', 'RBI Retail Direct | Reserve Bank of India', 'Login | Export-Import Bank of India', 'Small Industries Development Bank of India - Vendor Login',
+  'Dr. Bhim Rao Ambedkar College - Student Login', 'Buy Inverter & UPS Online - Login', 'Sign in with Google | Zoho', 'Checkout - pay using Paytm', 'Discover the library - Sign in', 'Outlook', 'Outlook Web App', 'my sbi notes - sign in', 'Sign in', '']) {
   const b = brandInTitle(t)
   if (b) throw new Error(`title '${t}' is not ${b.name}`)
 }
@@ -229,7 +235,7 @@ for (const [t, want] of Object.entries({
   'State Bank of India - Personal Banking': 'State Bank of India', 'Steam Community :: Sign In': 'Steam', 'DHL Parcel | Payment': 'DHL', 'USPS.com - Tracking': 'USPS', 'Apple ID | Sign in': 'Apple',
   'PhonePe | Login': 'PhonePe', 'Log in to your PayPal account': 'PayPal', 'Sign in - Google Accounts': 'Google', 'Sign in to your Microsoft account': 'Microsoft', 'HDFC Bank NetBanking': 'HDFC Bank',
   'Welcome to ICICI Bank Internet Banking': 'ICICI Bank', 'Netflix': 'Netflix', 'Log into Facebook': 'Facebook', 'Login \u2022 Instagram': 'Instagram', 'Amazon Sign-In': 'Amazon', 'Amazon.in Sign In': 'Amazon',
-  'Paytm KYC Update': 'Paytm', 'SBI YONO Login': 'SBI', 'Your PayPal account is limited': 'PayPal', 'Pay\u200bPal: log in': 'PayPal', 'Apple: Sign in': 'Apple',
+  'Paytm KYC Update': 'Paytm', 'SBI YONO Login': 'SBI', 'Your PayPal account is limited': 'PayPal', 'Pay\u200bPal: log in': 'PayPal', 'UPS: Track a package': 'UPS', 'BHIM UPI - Login': 'BHIM', 'Bank of India - Internet Banking': 'Bank of India', 'Apple: Sign in': 'Apple',
 })) if (brandInTitle(t)?.name !== want) throw new Error(`title '${t}': ${brandInTitle(t)?.name}, expected ${want}`)
 for (const h of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.1', '172.20.1.1', '169.254.1.1', '[::1]', '[fe80::1]', '[fd00::1]', 'printer', 'nas.local', 'router.home.arpa', 'my.nas.lan']) if (!LOCAL.test(h)) throw new Error('your own network: ' + h)
 for (const h of ['10.evil-login.com', '127.evil.com', '192.168.evil.com', '172.16.evil.com', '172.32.1.1', '8.8.8.8', '[2001:db8::1]', 'localhost.evil.com', 'evil.com', 'local.evil.com']) if (LOCAL.test(h)) throw new Error('RT-57: on the internet: ' + h)
@@ -237,3 +243,11 @@ const router = [{ name: '192.168.1.1', core: '192.168.1', domain: '192.168.1.1',
 for (const d of ['192.168.1.2', '192.168.0.1']) if (analyze(d, router).level !== 'safe') throw new Error('v0.7: a router must not make the next one look fake')
 if (brandInTitle('Netflix raises prices again | Daily News - Log in', true) || brandInTitle('Netflix: Sign in', true)?.name !== 'Netflix') throw new Error('a well-known site may write about a brand, not call itself one')
 console.log('sign-in pages: all OK')
+
+// Mail names: every company has an outlook.<company>, but not with bait beside it
+for (const d of ['outlook.contoso.com', 'outlook.securefirm.com', 'office365login.medius.com', 'office365lds.sharepoint.com', 'contoso.sharepoint.com', 'gmail.some-shop.com']) if (analyze(d).level !== 'safe') throw new Error('mail name, false alarm: ' + d)
+for (const d of ['outlook-login.evil.xyz', 'office365.evil.xyz', 'office365-verify.some-shop.com', 'outlook-login.sharepoint.com', 'gmail-login.some-shop.com']) if (analyze(d).level === 'safe') throw new Error('RT-58 mail name with bait: ' + d)
+console.log('mail names: all OK')
+for (const d of ['www.sbimf.com', 'www.licmf.com', 'www.canarahsbclife.com', 'www.business.hsbc.com.kw', 'www.dtdc.com.au', 'secure.americanexpress.com.bh', 'vodafone.service-now.com']) if (analyze(d).level !== 'safe') throw new Error('a real company site: ' + d)
+if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').level === 'safe') throw new Error('a brand with something glued on')
+console.log('company sites: all OK')

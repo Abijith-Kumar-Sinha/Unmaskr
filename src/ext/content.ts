@@ -90,10 +90,13 @@ const pinned = new Map<string, () => void>()
 // the page's, so it hears them first and runs the button itself.
 const roots = new Map<HTMLElement, ShadowRoot>()
 addEventListener('click', (e) => {
-  const sh = e.isTrusted && roots.get(e.target as HTMLElement)
+  // An open dialog makes everything outside it deaf, our bar on top of it included.
+  const deaf = !!(e.target as Element).closest?.('dialog:modal')
+  const sh = e.isTrusted && (roots.get(e.target as HTMLElement) ?? (deaf && [...roots.values()][0]))
   if (!sh) return
-  const at = e.detail ? sh.elementFromPoint(e.clientX, e.clientY) : sh.activeElement // 0: pressed with the keyboard
-  const b = at?.closest('button')
+  const inside = (r: DOMRect) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
+  const b = !e.detail ? sh.activeElement?.closest('button')
+    : deaf ? [...sh.querySelectorAll('button')].find((x) => inside(x.getBoundingClientRect())) : sh.elementFromPoint(e.clientX, e.clientY)?.closest('button')
   if (!b?.onclick) return
   e.stopImmediatePropagation()
   b.onclick(e as PointerEvent)
@@ -124,6 +127,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   const put = (raise = false) => {
     const root = document.documentElement // the page may have replaced it
     if (!live || !root) return
+    guard.observe(root, { childList: true })
     if (host.getAttribute('popover') !== 'manual') host.setAttribute('popover', 'manual')
     if (host.id !== id) host.id = id
     host.style.cssText = 'all:initial;direction:ltr;position:fixed;display:block;visibility:visible;opacity:1;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;z-index:2147483647;'
@@ -152,20 +156,23 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   })
   put()
   guard.observe(document, { childList: true }) // a replaced <html>
-  guard.observe(document.documentElement, { childList: true })
   guard.observe(host, { attributes: true })
   // Dialogs and popovers the page opens land on top of ours.
-  const opened = new MutationObserver(fight)
+  const covered = () => {
+    const b = host.getBoundingClientRect()
+    const top = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(8, b.height / 2))
+    return !!top && top !== host
+  }
+  const opened = new MutationObserver(() => { if (covered()) fight() })
   opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
-  const toggled = (e: Event) => { if (e.target !== host) fight(); else if (live && !isOpen()) put() }
-  addEventListener('beforetoggle', toggled, true)
+  const toggled = (e: Event) => { if (e.target !== host) { if (covered()) fight() } else if (live && !isOpen()) put() }
+  addEventListener('toggle', toggled, true)
   host.addEventListener('toggle', toggled)
   const look = () => later(500, () => {
     if (!live) return
-    const b = host.getBoundingClientRect()
-    const top = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(8, b.height / 2))
-    if (!host.isConnected || Math.abs(zoomOf(host) - 1) > 0.01) put()
-    else if (top && top !== host && performance.now() > due) {
+    if (!host.isConnected) { put(); fight() }
+    else if (Math.abs(zoomOf(host) - 1) > 0.01) put()
+    else if (covered() && performance.now() > due) {
       due = performance.now() + 1000
       put(true)
     }
@@ -176,7 +183,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
     live = false
     guard.disconnect()
     opened.disconnect()
-    removeEventListener('beforetoggle', toggled, true)
+    removeEventListener('toggle', toggled, true)
     roots.delete(host)
     host.remove()
   })
@@ -330,10 +337,10 @@ function addressBarIn(box: Element, frame: Element): string | null {
   const els = box.querySelectorAll('div,span,p,input,b,strong')
   for (let i = 0; i < els.length && i < 300; i++) {
     const el = els[i]
-    if (el.contains(frame) || el.closest('a')) continue
+    if (el.contains(frame) || el.closest('a') || (el as HTMLElement).isContentEditable) continue
     if (!(el.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
-    // defaultValue: what the page wrote in the box, never what a person typed.
-    const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
+    // What the page wrote in the box, never what a person typed.
+    const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.readOnly || el.disabled ? el.value : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
     const m = text.match(ADDRESS_TEXT)
     if (m) return m[1].toLowerCase()
   }
@@ -369,7 +376,7 @@ async function pageChecks() {
   const secrets = askingForSecrets()
 
   // Suspicious domain + a live password/OTP field → escalate to a block.
-  if (v && v.level === 'suspicious' && secrets) {
+  if (v && v.level === 'suspicious' && secrets && !learned(v.brand!)) {
     pageWarned = true
     return void (await block(v, { secrets: true }))
   }
@@ -412,8 +419,9 @@ async function pageChecks() {
   // A login that names a brand it isn't.
   // (The demo build has a practice page on 127.0.0.1.)
   if (secrets && (!LOCAL.test(host) || (__PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host)))) {
-    let title = `${document.title} | ${document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? ''}`.slice(0, 1000)
-    if (/[^\x00-\x7f]/.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
+const clean = (t: string) => t.replace(/\p{Default_Ignorable_Code_Point}+/gu, '').replace(/\s+/g, ' ').slice(0, 500)
+    let title = `${clean(document.title)} | ${clean(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '')}`
+    if (/\P{ASCII}/u.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
     const wellKnown = v?.signals[0]?.label === 'Well-known site'
     let b = brandInTitle(title, wellKnown)
     // Companies run their own GitHub at github.<their site>.
@@ -495,8 +503,7 @@ async function scanLinks() {
     // Never write a badge into something being typed: it would be sent with the message.
     if (seen.get(a) === a.href || a.isContentEditable) return
     seen.set(a, a.href)
-    flags.get(a)?.remove()
-    delete a.dataset.pg
+    if (flags.has(a)) { flags.get(a)!.remove(); flags.delete(a); delete a.dataset.pg }
     let u: URL
     try {
       u = unwrap(new URL(a.href, location.href))
@@ -638,6 +645,7 @@ async function run() {
 
   // The rest reads the page itself. A page that never finishes loading is read anyway.
   if (document.readyState === 'loading') await new Promise<void>((r) => { document.addEventListener('DOMContentLoaded', () => r(), { once: true }); later(3000, r) })
+  if (!(await isEnabled())) return // paused while the page was loading
 
   // Scan links and run page checks now and again as the page grows
   // (debounced — logins and fake windows often appear after a click). Attach
