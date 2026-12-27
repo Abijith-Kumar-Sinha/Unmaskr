@@ -39,10 +39,12 @@ const goOn = () => {
 }
 
 async function main() {
+  void send({ type: 'pg-shown' })
+  if ((await chrome.storage.local.get('pg_enabled'))['pg_enabled'] === false) return goOn() // paused just now
   const [v] = ((await send({ type: 'pg-engine', items: [{ op: 'analyze', input: host }] })) ?? []) as Verdict[]
   const segs = segments(v?.host || host, v?.brand ?? null)
   const w = blockWords(v ?? null, segs, { secrets: q.has('s'), hiding: q.has('c') })
-  document.title = w.title
+  document.title = `${w.title} - Unmaskr`
   const stage = el('main', 'stage')
   stage.setAttribute('role', 'alertdialog')
   stage.setAttribute('aria-label', w.title)
@@ -52,7 +54,7 @@ async function main() {
   const back = { label: 'Go back', run: goBack }
   unmask(stage, {
     host: v?.host || host, segs, title: w.title, note: w.note, tone: 'red', letters: LETTERS,
-    go: w.real ? { label: `Go to the real ${w.real.name}`, run: () => { ours = true; location.assign(`https://${w.real!.domain}/`) }, opens: w.real.domain } : back,
+    go: w.real ? { label: `Go to the real ${w.real.name}`, run: () => { ours = true; location.assign(`https://${w.real!.home ?? w.real!.domain}/`) }, opens: w.real.domain } : back,
     links: [
       ...(w.real ? [back] : []),
       { label: 'I already typed something here', run: () => window.open('help.html') },

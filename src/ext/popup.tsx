@@ -5,19 +5,12 @@ import { createRoot } from 'react-dom/client'
 import type { Verdict } from '../algorithms/scoring'
 import type { MLVerdict } from '../algorithms/mlScore'
 import type { EditOp } from '../algorithms/editDistance'
-import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, type ScoreMode, type Threat } from './storage'
+import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, clearHistory, type ScoreMode, type Threat } from './storage'
 import { LETTERS } from './letters'
-import { SHORTENERS } from './links'
+import { ANYONE, SHORTENERS } from './links'
 import { STAGE_CSS, learned, reason, segments, unmask, type Screen } from './unmask'
 import './popup.css'
 
-// Pages anyone can write, on addresses that really are Google's, Telegram's and so on: the
-// address says nothing about who made the page.
-const ANYONE: Record<string, string> = {
-  'docs.google.com': 'Google', 'drive.google.com': 'Google', 'sites.google.com': 'Google', 'script.google.com': 'Google', 'forms.gle': 'Google',
-  'forms.office.com': 'Microsoft', 'forms.microsoft.com': 'Microsoft', 'forms.cloud.microsoft': 'Microsoft', 'onedrive.live.com': 'Microsoft', '1drv.ms': 'Microsoft',
-  't.me': 'Telegram', 'telegram.me': 'Telegram', 'wa.me': 'WhatsApp', 'chat.whatsapp.com': 'WhatsApp', 'api.whatsapp.com': 'WhatsApp',
-}
 const openHelp = () => void chrome.tabs.create({ url: 'help.html' })
 
 // One checked address, and how many there were in the pasted message.
@@ -26,9 +19,11 @@ const badness = (a: Answer) => (a.v.level === 'dangerous' ? 3000 : a.v.level ===
 const ask = (items: { op: string; input: string }[]) => chrome.runtime.sendMessage({ type: 'pg-engine', items }).catch(() => []) as Promise<unknown[]>
 
 async function check(tabHost: string | null, pasted: string | null, ml: boolean): Promise<Answer | null> {
-  const links = pasted === null ? [tabHost!] : (((await ask([{ op: 'links', input: pasted }]))?.[0] as string[] | null) ?? [])
+  const links = pasted === null ? [tabHost!] : (((await ask([{ op: 'links', input: pasted }]))?.[0] as string[] | null) ?? [pasted]) // null: far too long, which the engine will say
   const ops = ['analyze', 'official', ...(ml ? ['ml'] : [])]
-  const got = (await ask(links.flatMap((input) => ops.map((op) => ({ op, input }))))) ?? []
+  const items = links.flatMap((input) => ops.map((op) => ({ op, input })))
+  const got: unknown[] = []
+  for (let i = 0; i < items.length; i += 480) got.push(...((await ask(items.slice(i, i + 480))) ?? [])) // the worker takes 500 at a time
   const all = links.map((link, i): Answer => {
     const v = got[i * ops.length] as Verdict
     return {
@@ -53,6 +48,7 @@ function Popup() {
   const [mode, setMode] = useState<ScoreMode>('rules')
   const [allow, setAllow] = useState<string[]>([])
   const [ready, setReady] = useState(false)
+  const [warned, setWarned] = useState(false) // the page has our yellow bar
 
   useEffect(() => {
     ;(async () => {
@@ -64,11 +60,11 @@ function Popup() {
         if (tab?.url) {
           const u = new URL(tab.url)
           if (u.protocol === 'http:' || u.protocol === 'https:') setTabHost(u.hostname)
-          // Our own warning page: the answer is about the site it stopped.
-          if (tab.url.startsWith(chrome.runtime.getURL('blocked.html'))) {
-            const q = new URLSearchParams(u.hash.slice(1))
-            setTabHost(q.get('h') ?? new URL(q.get('u') ?? '').hostname)
-          }
+          setWarned((await chrome.action.getBadgeText({ tabId: tab.id })) === '!')
+        } else if (tab?.id) {
+          // Chrome doesn't tell us the address of our own warning page: ask what it stopped.
+          const last = (await chrome.storage.session.get('tab:' + tab.id))['tab:' + tab.id] as { host: string; at: string } | undefined
+          if (last?.at === 'leaving') setTabHost(last.host)
         }
       } catch {
         /* ignore */
@@ -110,6 +106,7 @@ function Popup() {
   const a = open ? answer : undefined
   const v = a?.v
   const allowed = !!v && allowSet.has(v.registrable)
+  const onPage = warned && pasted === null && !allowed && v?.level === 'safe'
   return (
     <div>
       <header className="hd">
@@ -120,7 +117,7 @@ function Popup() {
 
       {!enabled && <p className="paused">Paused. Websites are not being checked.</p>}
 
-      {a && v ? <Stage a={a} allowed={allowed} /> : a === null ? (
+      {a && v ? <Stage a={a} allowed={allowed} onPage={onPage} /> : a === null ? (
         <div className="empty">
           <h1>No link in this message</h1>
           <p>Unmaskr can only check website links. Don’t call a number or send money just because a message says so.</p>
@@ -134,7 +131,7 @@ function Popup() {
 
       {a && a.n > 1 && <p className="count">{a.n} links checked.{v!.level !== 'safe' || a.hidden ? ' This is the worst one.' : ''}</p>}
 
-      {v && (v.level !== 'safe' || allowed) && (
+      {v && (v.level !== 'safe' || allowed || onPage) && (
         <div className="fp">
           {/* A disguised domain can't be allowlisted (one mis-click must not
               whitelist pаypal.com forever). An old entry can still be undone. */}
@@ -192,16 +189,17 @@ function Popup() {
           </>
         )}
         <p><button className="link" onClick={openHelp}>I typed something on a fake site</button></p>
+        <p><button className="link" onClick={() => void clearHistory().then(() => { setLearned(0); setStats({ scanned: 0, blocked: 0 }); setRecent([]) })}>Clear my history</button></p>
         <p className="muted">Unmaskr can make mistakes. Always check the address bar before you enter a password or pay.</p>
       </details>
     </div>
   )
 }
 
-function Stage({ a: { v, official, hidden }, allowed }: { a: Answer; allowed: boolean }) {
+function Stage({ a: { v, official, hidden }, allowed, onPage }: { a: Answer; allowed: boolean; onPage: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   // Replay only when the answer changes, not when a setting does.
-  const key = [v.host, v.level, v.score, official, allowed, hidden].join('|')
+  const key = [v.host, v.level, v.score, official, allowed, hidden, onPage].join('|')
   useEffect(() => {
     const fake = v.level !== 'safe' && v.brand
     const segs = fake ? segments(v.host, v.brand) : segments(v.host, null)
@@ -214,10 +212,11 @@ function Stage({ a: { v, official, hidden }, allowed }: { a: Answer; allowed: bo
         note: [reason(v, segs)],
         go: learned(b) ? undefined : {
           label: `Go to the real ${b.name}`,
-          run: () => { chrome.tabs.update({ url: `https://${b.domain}/` }).then(() => window.close(), () => {}) },
+          run: () => { chrome.tabs.update({ url: `https://${b.home ?? b.domain}/` }).then(() => window.close(), () => {}) },
         },
       })
     } else if (v.level !== 'safe') Object.assign(s, { tone: v.level === 'dangerous' ? 'red' : 'amber', title: v.level === 'dangerous' ? 'This site is not what it seems' : 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
+    else if (onPage) Object.assign(s, { tone: 'amber', title: 'Be careful on this page', note: ['Its address isn’t a known copy, but something on the page looks fake. Read the yellow bar before you type anything.'] })
     else if (hidden) Object.assign(s, { title: 'This short link hides where it goes', note: ['The real address shows only after it opens. Unmaskr checks that page too. If you don’t know who sent it, don’t open it.'] })
     else if (ANYONE[v.host]) Object.assign(s, { title: 'Anyone can make a page here', note: [`The address belongs to ${ANYONE[v.host]}, but it doesn’t say who wrote this page. Never type an OTP, PIN, password or card number into it.`] })
     else if (official) Object.assign(s, { tone: 'blue', title: `This is the real ${official}`, note: ['The address is an official one.'] })
@@ -229,7 +228,7 @@ function Stage({ a: { v, official, hidden }, allowed }: { a: Answer; allowed: bo
     return unmask(ref.current!, s)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
-  return <div ref={ref} className={`stage small ${v.level === 'safe' ? 'short' : ''}`} />
+  return <div ref={ref} role="status" className={`stage small ${v.level === 'safe' ? 'short' : ''}`} />
 }
 
 const FRIENDLY: Record<string, string> = {

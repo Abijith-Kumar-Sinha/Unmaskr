@@ -3,9 +3,12 @@ import { analyze, officialBrandOf, oauthRedirectTarget, onVerifiedRegistry, pars
 import { predictML } from '../algorithms/mlScore'
 import { BRANDS } from '../data/brands'
 import { setPopularList } from '../algorithms/popular'
+import { skeleton } from '../algorithms/confusables'
 import { LETTERS } from './letters'
 import { linksIn } from './links'
 import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, ENABLED_KEY } from './storage'
+
+declare const __PG_DEMO__: boolean
 
 const BADGE: Record<Level, { text: string; color: string }> = {
   safe: { text: '', color: '#4c8dff' },
@@ -80,9 +83,9 @@ const leave = (tabId: number, url: string, host: string, brand: string, score: n
     tab = await chrome.tabs.get(tabId)
   }
   if (tab.url && hostFromUrl(tab.url) !== hostFromUrl(url)) return 'allowed'
-  await chrome.storage.session.set({ [tabKey(tabId)]: { url, at: 'leaving', t: Date.now() } })
+  await chrome.storage.session.set({ [tabKey(tabId)]: { url, host, at: 'leaving', t: Date.now() } }) // host: for the popup
   const q = new URLSearchParams({ u: url.slice(0, 8000) })
-  if (host !== hostFromUrl(url)) q.set('h', host) // the demo hook
+  if (__PG_DEMO__ && parseHost(host).host !== parseHost(hostFromUrl(url) ?? '').host) q.set('h', host) // the demo hook
   if (o.secrets) q.set('s', '1')
   if (o.hiding) q.set('c', '1')
   const go = () => chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') + '#' + q })
@@ -103,7 +106,6 @@ function showBlocked(tabId: number) {
 }
 
 async function checkTab(tabId: number, url: string | undefined, count: boolean, incognito = false) {
-  if (url?.startsWith(chrome.runtime.getURL('blocked.html'))) return showBlocked(tabId) // a badge lasts only until the tab moves
   if (!url) return
   // Master switch: when paused, clear the badge and do nothing else.
   if (!(await getEnabled())) {
@@ -120,12 +122,15 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean, 
   const trusted = await getTrustedBrands()
   // Pass the allowlist too, so the badge agrees with the page (RT-10: a
   // reported-safe site used to keep a red ✕ badge while the page showed nothing).
-  const v = analyze(host, trusted, new Set(await getAllow()))
+  const allow = new Set(await getAllow())
+  const v = analyze(host, trusted, allow)
 
   const b = BADGE[v.level]
   // Don't downgrade a tab that's actively showing a block screen (the overlay's
   // red badge is authoritative) unless this scan is itself dangerous.
-  if (!(blockedTabs.has(tabId) && v.level !== 'dangerous')) {
+  // Nor clear a page's own warning ('!'): a badge lasts only until the tab moves, so it is about this page.
+  const keep = v.level === 'safe' && !allow.has(v.registrable) && (await chrome.action.getBadgeText({ tabId }).catch(() => '')) === BADGE.suspicious.text
+  if (!keep && !(blockedTabs.has(tabId) && v.level !== 'dangerous')) {
     chrome.action.setBadgeText({ tabId, text: b.text }).catch(() => {})
     chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {})
   }
@@ -213,6 +218,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     void chrome.storage.session.set({ [onceKey(tabId, msg.host)]: true }).then(() => sendResponse(true), () => sendResponse(false))
     return true
   }
+  if (msg?.type === 'pg-shown') showBlocked(tabId) // moving the tab cleared its badge
   if (msg?.type === 'pg-hid') void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, at: 'hid', t: Date.now() } }))
   // 'Go back' with nothing to go back to: a link that opened its own tab.
   if (msg?.type === 'pg-leave') void (tab.openerTabId != null ? chrome.tabs.remove(tabId) : chrome.tabs.update(tabId, { url: 'chrome://newtab/' })).catch(() => {})
@@ -220,7 +226,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
 // Re-evaluate the active tab's badge immediately when the switch is toggled.
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes[ENABLED_KEY]) return
+  if (area !== 'local' || !(changes[ENABLED_KEY] || changes['pg_allow'])) return
   chrome.tabs
     .query({ active: true, currentWindow: true })
     .then(([tab]) => {
@@ -233,7 +239,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // our own list (never a learned site), and only in the tab that asked.
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type !== 'pg-open' || sender.id !== chrome.runtime.id || sender.tab?.id == null || typeof msg.host !== 'string') return
-  if (BRANDS.some((b) => b.domain === msg.host)) chrome.tabs.update(sender.tab.id, { url: `https://${msg.host}/` }).catch(() => {})
+  const b = BRANDS.find((x) => x.domain === msg.host)
+  if (b) chrome.tabs.update(sender.tab.id, { url: `https://${b.home ?? b.domain}/` }).catch(() => {})
 })
 
 // ── Engine RPC for content scripts ───────────────────────────────────────
@@ -292,6 +299,7 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
     case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
     case 'allowed': return ctx.allow.has(parseHost(input).registrable) || onVerifiedRegistry(input)
     case 'ml': res = predictML(input); break
+    case 'plain': return input.replace(/[^\x00-\x7f]/gu, (c) => (/\p{L}/u.test(c) ? skeleton(c) : c)) // look-alike letters in a page's title
     case 'links': return linksIn(input) // a pasted message, never kept
     case 'letters': return LETTERS // the block screen's drawn letters
     default: return null

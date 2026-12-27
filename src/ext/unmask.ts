@@ -214,6 +214,8 @@ export const STAGE_CSS = `
 .quiet{background:none;border:0;padding:6px 0;margin:0;font:inherit;font-size:16px;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .stage .fill{position:absolute;inset:0;display:grid;place-items:center;background:#fff;color:#0b0c10;font-weight:800;font-size:clamp(24px,5vw,72px);line-height:1.1;letter-spacing:-.02em}
 .quiet:hover{text-decoration-thickness:2px}
+.by{margin-left:auto;padding:6px 0;font-size:14px}
+@media (max-width:760px){.by{margin-left:0}}
 .go{position:relative;flex:none;width:100%;min-height:clamp(72px,18vh,160px);margin:0;padding:12px var(--pad);border:0;border-radius:0;background:#fff;color:#0b0c10;cursor:pointer;
   display:flex;align-items:center;justify-content:space-between;gap:20px;text-align:left;font:800 clamp(20px,3.6vw,52px)/1.1 system-ui,sans-serif;letter-spacing:-.015em}
 .small .go{min-height:64px;font-size:20px}
@@ -222,7 +224,9 @@ export const STAGE_CSS = `
 .small .go:hover .arrow{transform:translateX(5px)}
 .go:focus-visible{outline:4px solid #1747f0;outline-offset:-8px}
 .quiet:focus-visible{outline:3px solid #fff;outline-offset:4px}
-@media (max-height:420px){.stage:not(.small) p{display:none}}
+@media (max-height:420px){.stage:not(.small){overflow-y:auto}.stage:not(.small) .flood{position:fixed}.stage:not(.small) .top{padding-top:14px}
+  .stage:not(.small) p{font-size:14px;margin-top:.3em}.stage:not(.small) .mid{flex-shrink:0;overflow:clip}.stage:not(.small) .go{position:sticky;bottom:0;min-height:52px}}
+@media (forced-colors:active){.run .tile{outline:3px solid;outline-offset:-3px}.go{border-top:2px solid}}
 @media (prefers-reduced-motion:reduce){.arrow{transition:none}}
 `
 
@@ -279,7 +283,7 @@ export function unmask(stage: HTMLElement, s: Screen): () => void {
       b.type = 'button'
       b.onclick = l.run
       return b
-    })))
+    }), el('span', 'by', 'Warning from Unmaskr, an extension you installed')))
   }
   if (s.go) {
     const go = el('button', 'go', el('span', '', draw(s.go.label, s.letters)), arrow())

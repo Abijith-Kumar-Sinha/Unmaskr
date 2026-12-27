@@ -38,6 +38,14 @@ export function unwrap(u: URL): URL {
   return u
 }
 
+// Pages anyone can write, on addresses that really are Google's, Telegram's and so on: the
+// address says nothing about who made the page.
+export const ANYONE: Record<string, string> = {
+  'docs.google.com': 'Google', 'drive.google.com': 'Google', 'sites.google.com': 'Google', 'script.google.com': 'Google', 'forms.gle': 'Google',
+  'forms.office.com': 'Microsoft', 'forms.microsoft.com': 'Microsoft', 'forms.cloud.microsoft': 'Microsoft', 'onedrive.live.com': 'Microsoft', '1drv.ms': 'Microsoft',
+  't.me': 'Telegram', 'telegram.me': 'Telegram', 'wa.me': 'WhatsApp', 'chat.whatsapp.com': 'WhatsApp', 'api.whatsapp.com': 'WhatsApp',
+}
+
 /** Services whose links can lead anywhere. (Not amzn.in or youtu.be: those are one company's.) */
 export const SHORTENERS = new Set(['t.co', 'bit.ly', 'tinyurl.com', 'goo.gl', 'is.gd', 'cutt.ly', 'rb.gy', 'ow.ly', 't.ly', 'shorturl.at', 'rebrand.ly', 'tiny.cc', 'lnkd.in', 'buff.ly', 's.id'])
 
@@ -48,7 +56,7 @@ const LINK = /https?:\/\/[^\s<>"'()]+|(?<![\p{L}\p{N}@._-])(?:[\p{L}\p{N}-]+\.)+
 export function linksIn(text: string): string[] {
   const t = text.trim()
   if (!t) return []
-  const out: string[] = []
+  const out = new Set<string>()
   const alone = !/\s/.test(t) && !/[^/]https?:\/\//i.test(t) // one address, not a message
   for (const m of alone ? [t] : t.match(LINK) ?? []) {
     for (let s of alone ? [m] : m.split(/,(?=https?:)/i)) {
@@ -67,10 +75,10 @@ export function linksIn(text: string): string[] {
       } catch {
         /* not a full address: judged as typed */
       }
-      if (s && !out.includes(s)) out.push(s)
+      if (s) out.add(s)
     }
   }
-  return out.slice(0, 50)
+  return [...out] // all of them: a limit would be a place to hide the bad one
 }
 // ponytail: common endings only, the list of all 1,400 isn't worth its size. A bare name (no
 // http, www or /) on another ending is not picked out of a message.

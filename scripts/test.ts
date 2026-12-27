@@ -155,7 +155,7 @@ if (analyze('northwindtraders.com.co', [{ name: 'northwindtraders', core: 'north
 for (const [d, on] of [['live', 'login.live.com.co'], ['northwindtraders', 'northwindtraders.com.se']]) if (analyze(on, [{ name: d, core: d, domain: d + '.com', category: 'Your site' }]).level !== 'dangerous') throw new Error('v0.7: visiting the real site often must not soften ' + on)
 // v0.7: fakes that used to pass
 for (const d of ['outlook-login.com', '0utlook.com', 'hotmail-verify.net', 'gmail-security.com', 'office365-login.com']) expect(d, 'flag', 'v0.7 fake mail login')
-for (const d of ['clinic.mail.onmicrosoft.com', 'outlook.contoso.com', 'outlookindia.com', 'gmail.com', 'outlook.office365.com', 'outlook.live.com']) expect(d, 'safe', 'v0.7 real mail address')
+for (const d of ['clinic.mail.onmicrosoft.com', 'outlook.contoso.com', 'outlook.securefirm.com', 'office365lds.sharepoint.com', 'office365login.medius.com', 'outlookindia.com', 'gmail.com', 'outlook.office365.com', 'outlook.live.com']) expect(d, 'safe', 'v0.7 real mail address')
 for (const d of ['hdfc-bank-login.com', 'axis-bank-login.com', 'bank-of-america-verify.com', 'income-tax-refund.in', 'paypa1center.com', 'paytrn.com', 'login.live.com.account-check.net', 'kotakbank.com.kyc-check.net',
   'chase.com.se', 'chase.com.co', 'hdfcbank.com.co', 'paypal.com.be', 'hdfcbank-login.edu.pl', 'hdfcbank.edu.pl', 'paypal.mil.pl', 'growwithdraw.com', 'playstaton.com', 'epicgmes.com', 'cleartip.com', 'drem11.com', 'paypalーlogin.com', 'sbiーbank.com', 'カpaypalーlogin.com', 'sbi-egmail-login.com', 'sbi-purchase-login.com', 'hdfcbank-login.gov.rs', 'login.live.com.co', 'login.outlook.com.co', 'paypal.com.evil.xyz', 'github-login.xyz', 'github.login-check.com']) expect(d, 'flag', 'v0.7 fake')
 for (const d of ['hdfc.bank.in.verify-kyc.top', 'www.hdfc.bank.in-verify.top', 'https://sbi.bank.in@evil.xyz/', 'rbi.gov.in.refund.xyz', 'cybercrime.gov.in.net', 'echallan.gov.in.pay-fine.top']) expect(d, 'dangerous', 'RT-48 borrowed address')
@@ -217,3 +217,23 @@ for (const [text, want] of [
   if (performance.now() - t > 1000) throw new Error('links: a crafted message is slow to read: ' + (performance.now() - t))
 }
 console.log('links in a message: all OK')
+
+// ── Sign-in pages: whose name is in the title? ──
+import { LOCAL, brandInTitle } from '../src/ext/signin'
+for (const t of ['Online Booking | Patient sign in', 'General Ledger - Log in', 'Apple Valley School District - Parent login', 'Red Apple Orchard | Member login', 'Chase High School | Staff login',
+  'Steam deck tips and tricks | Forum - Sign in', 'Discover the library - Sign in', 'Outlook', 'Outlook Web App', 'my sbi notes - sign in', 'Sign in', '']) {
+  const b = brandInTitle(t)
+  if (b) throw new Error(`title '${t}' is not ${b.name}`)
+}
+for (const [t, want] of Object.entries({
+  'State Bank of India - Personal Banking': 'State Bank of India', 'Steam Community :: Sign In': 'Steam', 'DHL Parcel | Payment': 'DHL', 'USPS.com - Tracking': 'USPS', 'Apple ID | Sign in': 'Apple',
+  'PhonePe | Login': 'PhonePe', 'Log in to your PayPal account': 'PayPal', 'Sign in - Google Accounts': 'Google', 'Sign in to your Microsoft account': 'Microsoft', 'HDFC Bank NetBanking': 'HDFC Bank',
+  'Welcome to ICICI Bank Internet Banking': 'ICICI Bank', 'Netflix': 'Netflix', 'Log into Facebook': 'Facebook', 'Login \u2022 Instagram': 'Instagram', 'Amazon Sign-In': 'Amazon', 'Amazon.in Sign In': 'Amazon',
+  'Paytm KYC Update': 'Paytm', 'SBI YONO Login': 'SBI', 'Your PayPal account is limited': 'PayPal', 'Pay\u200bPal: log in': 'PayPal', 'Apple: Sign in': 'Apple',
+})) if (brandInTitle(t)?.name !== want) throw new Error(`title '${t}': ${brandInTitle(t)?.name}, expected ${want}`)
+for (const h of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.1', '172.20.1.1', '169.254.1.1', '[::1]', '[fe80::1]', '[fd00::1]', 'printer', 'nas.local', 'router.home.arpa', 'my.nas.lan']) if (!LOCAL.test(h)) throw new Error('your own network: ' + h)
+for (const h of ['10.evil-login.com', '127.evil.com', '192.168.evil.com', '172.16.evil.com', '172.32.1.1', '8.8.8.8', '[2001:db8::1]', 'localhost.evil.com', 'evil.com', 'local.evil.com']) if (LOCAL.test(h)) throw new Error('RT-57: on the internet: ' + h)
+const router = [{ name: '192.168.1.1', core: '192.168.1', domain: '192.168.1.1', category: 'Your site' }]
+for (const d of ['192.168.1.2', '192.168.0.1']) if (analyze(d, router).level !== 'safe') throw new Error('v0.7: a router must not make the next one look fake')
+if (brandInTitle('Netflix raises prices again | Daily News - Log in', true) || brandInTitle('Netflix: Sign in', true)?.name !== 'Netflix') throw new Error('a well-known site may write about a brand, not call itself one')
+console.log('sign-in pages: all OK')

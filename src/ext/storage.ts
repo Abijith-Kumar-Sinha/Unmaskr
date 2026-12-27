@@ -25,8 +25,17 @@ export async function getVisits(): Promise<Visits> {
   }
 }
 
-export async function recordVisit(registrable: string, sld: string): Promise<void> {
-  if (!registrable || !sld || sld.length < 4) return
+// Pages finish loading side by side: change the counts one after another, or some are lost.
+let queue: Promise<unknown> = Promise.resolve()
+const inTurn = (f: () => Promise<void>): Promise<void> => {
+  const p = queue.then(f, f)
+  queue = p
+  return p
+}
+
+export const recordVisit = (registrable: string, sld: string) => inTurn(async () => {
+  // (Not a bare IP address: your router must not make the one next to it look fake.)
+  if (!registrable || !sld || sld.length < 4 || /^[\d.]+$/.test(registrable)) return
   const v = await getVisits()
   const cur = v[registrable] ?? { count: 0, sld }
   // Once a day at most: a page that reloads itself must not become a learned site.
@@ -39,7 +48,7 @@ export async function recordVisit(registrable: string, sld: string): Promise<voi
 
   const keys = Object.keys(v)
   if (keys.length > MAX_TRACKED) {
-    keys.sort((a, b) => v[a].count - v[b].count)
+    keys.sort((a, b) => (v[a].day ?? 0) - (v[b].day ?? 0)) // longest unused first; by count, a new site could never stay
     for (const k of keys.slice(0, keys.length - MAX_TRACKED)) delete v[k]
   }
   try {
@@ -47,7 +56,7 @@ export async function recordVisit(registrable: string, sld: string): Promise<voi
   } catch {
     /* ignore */
   }
-}
+})
 
 /** Visited-enough domains, as extra brands to screen lookalikes against. */
 export async function getTrustedBrands(): Promise<Brand[]> {
@@ -86,7 +95,7 @@ export async function getStats(): Promise<Stats> {
   }
 }
 
-export async function bumpScanned(blocked: boolean): Promise<void> {
+export const bumpScanned = (blocked: boolean) => inTurn(async () => {
   const s = await getStats()
   s.scanned++
   if (blocked) s.blocked++
@@ -95,7 +104,7 @@ export async function bumpScanned(blocked: boolean): Promise<void> {
   } catch {
     /* ignore */
   }
-}
+})
 
 export async function getRecent(): Promise<Threat[]> {
   try {
@@ -121,7 +130,7 @@ export async function pushThreat(t: Threat): Promise<void> {
 // A block screen was actually shown — count it and record the threat. This is
 // the source of truth for "Threats blocked" (reported by the content script),
 // so the counter reflects blocks the user really saw, including the test hook.
-export async function recordBlock(t: Threat): Promise<void> {
+export const recordBlock = (t: Threat) => inTurn(async () => {
   const s = await getStats()
   s.blocked++
   try {
@@ -130,7 +139,10 @@ export async function recordBlock(t: Threat): Promise<void> {
     /* ignore */
   }
   await pushThreat(t)
-}
+})
+
+/** Forget the sites opened, the counts and the recent blocks (not the settings or the safe list). */
+export const clearHistory = () => inTurn(() => chrome.storage.local.remove([KEY, STATS, RECENT]))
 
 // ── User allowlist: sites you reported as legitimate (false positives) ─────
 // A reported site is never flagged again on THIS device, and the list doubles

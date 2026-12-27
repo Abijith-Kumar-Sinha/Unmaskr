@@ -3,7 +3,8 @@
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
 import { BRANDS, type Brand } from '../data/brands'
-import { SHORTENERS, unwrap } from './links'
+import { ANYONE, SHORTENERS, unwrap } from './links'
+import { LOCAL, brandInTitle } from './signin'
 import { STAGE_CSS, animate, arrow, blockWords, draw, el, learned, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
@@ -32,7 +33,7 @@ declare const scheduler: { postTask(f: () => void, o: { delay: number }): Promis
 const later = (ms: number, f: () => void) => { scheduler.postTask(f, { delay: ms }).catch(() => {}) }
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
-type Op = 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
+type Op = 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
 async function ask(reqs: Req[]): Promise<unknown[]> {
   const key = (r: Req) => r.op + '|' + r.input
@@ -99,6 +100,16 @@ addEventListener('click', (e) => {
 }, true)
 const unpin = (id: string) => { pinned.get(id)?.(); pinned.delete(id) }
 
+// The keyboard must not slip behind the in-page block screen, into the fake's own fields.
+addEventListener('keydown', (e) => {
+  const sh = e.key === 'Tab' && pinned.has(HOST) && [...roots].find(([h]) => h.id === HOST)?.[1]
+  if (!sh) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  const all = [...sh.querySelectorAll('button')]
+  all[(all.indexOf(sh.activeElement as HTMLButtonElement) + (e.shiftKey ? all.length - 1 : 1)) % all.length]?.focus()
+}, true)
+
 function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   let live = true
   let want = ''
@@ -118,7 +129,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
     host.style.cssText = 'all:initial;direction:ltr;position:fixed;display:block;visibility:visible;opacity:1;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;z-index:2147483647;'
       .concat(box, `zoom:${1 / zoomOf(root)};`).replaceAll(';', '!important;')
     want = host.style.cssText // the browser re-serialises it, so compare with what it stored
-    if (!host.isConnected) root.appendChild(host)
+    if (!host.isConnected) root.prepend(host) // first, so the keyboard reaches it first
     try {
       if (raise && isOpen()) host.hidePopover() // the last one shown is on top
       if (!isOpen()) host.showPopover()
@@ -155,7 +166,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
     const top = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(8, b.height / 2))
     if (!host.isConnected || Math.abs(zoomOf(host) - 1) > 0.01) put()
     else if (top && top !== host && performance.now() > due) {
-      due = performance.now() + 5000
+      due = performance.now() + 1000
       put(true)
     }
     look()
@@ -179,6 +190,8 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
 const HOST = 'unmaskr-host'
 const BAR = 'unmaskr-bar'
 let leaving = false
+let scroll: string | null = null // the page's own overflow, while the block screen is up
+const freeScroll = () => { if (scroll !== null) document.documentElement.style.overflow = scroll; scroll = null }
 // A page may not hold on to its visitor with a 'Leave site?' question.
 addEventListener('beforeunload', (e) => { if (leaving) e.stopImmediatePropagation() }, true)
 
@@ -209,6 +222,7 @@ async function block(v: Verdict, o: { secrets?: boolean; hiding?: boolean } = {}
   const show = () => {
     if (!pinned.has(HOST)) return
     leaving = false
+    scroll ??= document.documentElement.style.overflow
     document.documentElement.style.overflow = 'hidden'
     const back = () => {
       if (history.length > 1) history.back()
@@ -216,7 +230,7 @@ async function block(v: Verdict, o: { secrets?: boolean; hiding?: boolean } = {}
     }
     const dismiss = () => {
       unpin(HOST)
-      document.documentElement.style.overflow = ''
+      freeScroll()
     }
     const segs = segments(v.host, v.brand)
     const w = blockWords(v, segs, o)
@@ -254,7 +268,7 @@ function topBar(title: string, text: string, real?: Brand | null) {
   void letters().then((shapes) => {
     const h = el('h2', '', draw(title, shapes))
     h.setAttribute('aria-label', title)
-    const bar = el('div', 'bar', el('div', 'say', h, el('p', '', text)))
+    const bar = el('div', 'bar', el('div', 'say', h, el('p', '', `${text} Warning from Unmaskr.`)))
     bar.setAttribute('role', 'alert')
     if (real) {
       const go = el('button', 'real', `Go to ${real.domain}`, arrow())
@@ -286,6 +300,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;margin:0}
 .quiet{background:none;padding:8px 0;font-size:16px;text-decoration:underline;text-underline-offset:4px}
 button:focus-visible{outline:3px solid #1747f0;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.arrow{transition:none}}
+@media (forced-colors:active){.bar{border-bottom:3px solid}.real{border:2px solid}}
 `
 
 // ── 3. Page-level checks ─────────────────────────────────────────────────
@@ -297,28 +312,10 @@ function askingForSecrets(root: ParentNode = document): boolean {
   for (const i of root.querySelectorAll('input')) {
     if (i.type === 'hidden' || i.disabled || !i.getClientRects().length || getComputedStyle(i).visibility !== 'visible') continue
     if (i.matches(SECRET_FIELDS)) return true
-    // A plain text box drawn as dots: a password box in disguise.
-    if (i.type === 'text' && ((getComputedStyle(i) as unknown as Record<string, string>).webkitTextSecurity ?? 'none') !== 'none') return true
+    // A plain box (text, phone, number) drawn as dots: a password box in disguise.
+    if (((getComputedStyle(i) as unknown as Record<string, string>).webkitTextSecurity ?? 'none') !== 'none') return true
   }
   return false
-}
-
-// Your own router, office machine or test server: not on the internet, so nobody's fake.
-const LOCAL = /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|\[)|^[^.]+$|\.(?:local|lan|home|internal|localhost|home\.arpa)$/
-// What a sign-in page's title says besides the name.
-const SIGN_IN_WORDS = /\b(?:log|sign|in|on|up|login|signin|logon|to|or|of|for|your|my|the|a|an|id|account|accounts|welcome|secure|official|site|website|online|net ?banking|internet|mobile|personal|corporate|retail|banking|web|app|home|verify|verification|confirm|security|update|password|payment|payments|parcel|tracking|please|and|continue|portal|customer|user|page|join|now|india|with|access|sso)\b/giu
-
-// A protected brand that the page's title or og:site_name gives as its own name: one
-// whole part of it must BE the name once the sign-in words are gone. 'PayPal: log in' and
-// 'Welcome to HDFC Bank NetBanking' count; 'Apple Valley School', 'General Ledger' and
-// 'Online Booking' don't. 3-letter names (SBI, LIC) must be in capitals.
-function brandNamed(): Brand | null {
-  const raw = `${document.title} | ${document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? ''}`
-  const parts = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '')
-    .replace(/[аеорсухіјѕ]/gi, (c) => 'aeopcyxijs'['аеорсухіјѕ'.indexOf(c.toLowerCase())] ?? c) // Cyrillic look-alikes
-    .split(/\s[-–—]\s|[|•·:»,!]+/).map((x) => x.replace(SIGN_IN_WORDS, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean)
-  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-  return BRANDS.find((b) => b.category !== 'Mail' && parts.some((x) => (b.name.length === 3 ? x === b.name : same(x, b.name)) || (!b.generic && b.core.length >= 5 && same(x, b.core)))) ?? null
 }
 
 // Browser-in-the-browser: a fake pop-up drawn inside the page, with a fake
@@ -335,7 +332,8 @@ function addressBarIn(box: Element, frame: Element): string | null {
     const el = els[i]
     if (el.contains(frame) || el.closest('a')) continue
     if (!(el.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
-    const text = (el instanceof HTMLInputElement ? el.value : el.children.length ? '' : el.textContent ?? '').trim()
+    // defaultValue: what the page wrote in the box, never what a person typed.
+    const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
     const m = text.match(ADDRESS_TEXT)
     if (m) return m[1].toLowerCase()
   }
@@ -412,10 +410,15 @@ async function pageChecks() {
   }
 
   // A login that names a brand it isn't.
-  if (secrets && !LOCAL.test(host)) {
-    const b = brandNamed()
-    // (A brand's name on a country ending is probably its own: netflix.pt.)
-    if (b && !(v?.brand?.name === b.name && /^[a-z]{2}$/.test(v.tld.split('.').pop() ?? ''))) {
+  // (The demo build has a practice page on 127.0.0.1.)
+  if (secrets && (!LOCAL.test(host) || (__PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host)))) {
+    let title = `${document.title} | ${document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? ''}`.slice(0, 1000)
+    if (/[^\x00-\x7f]/.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
+    const wellKnown = v?.signals[0]?.label === 'Well-known site'
+    let b = brandInTitle(title, wellKnown)
+    // Companies run their own GitHub at github.<their site>.
+    if (b?.core === 'github' && host.startsWith('github.') && wellKnown) b = null
+    if (b) {
       return warn(`This may not be ${b.name}`, `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
     }
   }
@@ -458,7 +461,7 @@ function ensureLinkStyle() {
 
 function flagLink(a: HTMLAnchorElement, danger: boolean, label: string, title: string) {
   a.dataset.pg = danger ? 'danger' : 'warn'
-  const flag = document.createElement('span')
+  const flag = el('span')
   flag.className = 'pg-flag ' + (danger ? 'd' : 'w')
   flag.textContent = label
   flag.title = title
@@ -471,6 +474,8 @@ function flagLink(a: HTMLAnchorElement, danger: boolean, label: string, title: s
 const ADDRESS_TEXT = /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/:?#]\S*)?$/i
 
 const SIDE_SITE_CATEGORIES = new Set(['Bank', 'Payments', 'Finance', 'Insurance', 'Government'])
+
+const PUBLISHERS = /(?:^|\.)(?:medium\.com|canva\.com|notion\.so|linkedin\.com|facebook\.com|x\.com|reddit\.com|github\.com)$/
 
 const linkInput = (u: URL) => (u.username ? `${u.protocol}//${u.username}${u.password ? ':' + u.password : ''}@${u.host}/` : u.hostname)
 
@@ -543,8 +548,12 @@ async function scanLinks() {
       if (shownBrand && !fine) {
         const v = got('analyze', linkInput(u)) as Verdict | null
         const known = !SHORTENERS.has(host) && (v?.signals[0]?.label === 'Well-known site' || !!got('official', host))
-        // 'Booking.com' as a company's name in a sentence, linked to an article about it.
-        if (!known || (a.textContent ?? '').trim() !== shown) {
+        // 'Booking.com' as a company's name in a sentence, linked to an article about it. Never
+        // for a bank or government name, nor where anyone can publish.
+        const text = (a.textContent ?? '').trim()
+        const justName = known && text === shown && !/^www\./i.test(text) && !(host in ANYONE) && !PUBLISHERS.test(host) &&
+          !SIDE_SITE_CATEGORIES.has(BRANDS.find((b) => b.name === shownBrand)?.category ?? '')
+        if (!justName) {
           const why = `Unmaskr: the link text shows ${shown} (${shownBrand}), but it really goes to ${host}.`
           // A well-known site in between is usually a newsletter's click counter.
           if (known) flagLink(a, false, '⚠ other address', why)
@@ -575,15 +584,19 @@ async function isEnabled(): Promise<boolean> {
   }
 }
 
-// Remove everything Unmaskr injected (used when the user pauses protection).
-function teardown() {
-  for (const id of [...pinned.keys()]) unpin(id)
-  document.documentElement.style.overflow = ''
+function forgetLinks() {
   document.querySelectorAll('.pg-flag').forEach((e) => e.remove())
   document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
     a.removeAttribute('data-pg')
     seen.delete(a)
   })
+}
+
+// Remove everything Unmaskr injected (used when the user pauses protection).
+function teardown() {
+  for (const id of [...pinned.keys()]) unpin(id)
+  freeScroll()
+  forgetLinks()
   pageWarned = false
   leaving = false
 }
@@ -685,8 +698,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
   // A site was just reported as safe (or un-reported) from the popup — clear any
   // block/bar we showed for the now-trusted domain and re-evaluate the page.
   if (changes['pg_allow']) {
+    // About another site: only the links here may change. (A bar you closed stays closed.)
+    const lists = (l: unknown) => Array.isArray(l) && l.includes(pageVerdict?.registrable)
+    if (lists(changes['pg_allow'].oldValue) === lists(changes['pg_allow'].newValue)) {
+      cache.clear()
+      forgetLinks()
+      return void isEnabled().then((on) => { if (on) void scanLinks() })
+    }
     teardown()
-    run()
+    void run()
   }
 })
 

@@ -33,6 +33,7 @@ PAGES = {
     "/school-login": '<!doctype html><title>Apple Valley School | Online Booking</title><input type="password">',
     "/mail-login": '<!doctype html><title>Outlook</title><input type="password">',
     "/secret-login": '<!doctype html><title>PayPal: log in</title><input type="text" style="-webkit-text-security:disc">',
+    "/typed": '<!doctype html><title>x</title><div style="position:fixed"><input id="t"><input id="p" type="password"><iframe src="/frame"></iframe></div>',
     "/form": '<!doctype html><title>x</title><form method="post" action="http://secure-paypal.xyz/posted"><button>Pay</button></form>',
 }
 # url -> what must appear: 'block' (the tab moves to our page), 'bar', or None
@@ -60,6 +61,7 @@ CASES = {
 }
 SEEN = "() => [...document.querySelectorAll('[data-reason]')].map(x => x.dataset.reason).join(' | ')"
 STOPPED = "blocked.html"
+H1 = "() => { const h = document.querySelector('h1'); return h.getAttribute('aria-label') || h.innerText }"
 
 def main():
     bad = 0
@@ -141,13 +143,34 @@ def main():
         n = sw.evaluate("async () => (await chrome.storage.local.get('pg_visits')).pg_visits['reload-me.com']?.count")
         say(n == 1, "five loads in a day count as", n)
 
+        # The popup, opened over a stopped page and over a page with the yellow bar, says the same as the page
+        def over(url, ready):
+            open_(url); until(ready)
+            with ctx.expect_page() as got: sw.evaluate("() => { chrome.tabs.create({url: 'popup.html', active: false}) }")
+            got.value.wait_for_selector("h1"); got.value.wait_for_timeout(600)
+            return got.value, got.value.evaluate(H1)
+        pop, got = over("http://secure-paypal.xyz/pop", stopped); say(got == "This is not the real PayPal", "popup over a stopped page ->", got)
+        pop.get_by_text("Mark it as safe").click(); say(until(lambda: page.url == "http://secure-paypal.xyz/pop"), "…'Mark it as safe' there opens the site ->", page.url); pop.close()
+        sw.evaluate("() => chrome.storage.local.remove('pg_allow')")
+        pop, got = over("http://random-shop-page.com/paypal-login", seen); say(got == "Be careful on this page", "popup over a yellow-bar page ->", got); pop.close()
+        # A bar that was closed stays closed when another site is marked as safe
+        page.keyboard.press("Tab"); page.keyboard.press("Tab"); page.keyboard.press("Enter"); page.wait_for_timeout(500); gone = not seen()
+        sw.evaluate("() => chrome.storage.local.set({pg_allow: ['some-other-site.com']})"); page.wait_for_timeout(1200)
+        say(gone and not seen(), "the bar is first in line for the keyboard, and stays closed", gone, seen()[:60])
+        # Nothing a person types is ever sent to the engine
+        sw.evaluate("() => { self.heard = []; chrome.runtime.onMessage.addListener((m) => { self.heard.push(JSON.stringify(m)) }) }")
+        page.goto("http://typed.example/typed"); page.fill("#t", "sunny.beach"); page.fill("#p", "secret.word"); page.click("#p"); page.wait_for_timeout(1500)
+        heard = sw.evaluate("() => self.heard.join()"); say("typed.example" in heard and "sunny" not in heard and "secret" not in heard, "what you type is never read")
+        # The demo links on the project's page
+        open_("https://example.com/#unmaskr-test=hdfcbank-kyc.xyz"); say(until(stopped), "demo link ->", page.url[:60])
+
         # The popup reads a whole message and shows its worst link
         pop = ctx.new_page(); pop.goto(sw.url.replace("background.js", "popup.html"))
         for text, want in [("Dear customer your SBI account is blocked. Update now http://sbi-kyc-update.xyz/a or see https://sbi.bank.in/", "This is not the real SBI"),
                            ("Your power will be cut at 9.30 pm. Call 9876543210", "No link in this message"), ("https://docs.google.com/forms/d/x", "Anyone can make a page here"),
                            ("https://bit.ly/3xYz", "This short link hides where it goes"), ("cybercrime.gov.in", "This is a real Indian government address")]:
             pop.fill("#link", text); pop.get_by_role("button", name="Check").click(); pop.wait_for_timeout(500)
-            got = pop.evaluate("() => { const h = document.querySelector('h1'); return h.getAttribute('aria-label') || h.innerText }")
+            got = pop.evaluate(H1)
             say(got == want, "popup:", text[:40], "->", got)
         ctx.close()
     print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

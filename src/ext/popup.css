@@ -20,7 +20,7 @@ button{ cursor:pointer; }
 .hd{ height:50px; display:flex; align-items:center; gap:9px; padding:0 18px; }
 .name{ font-weight:750; font-size:17px; letter-spacing:-.01em; }
 .state{ margin-left:auto; font-size:14px; color:var(--muted); }
-.switch{ width:40px; height:24px; border-radius:12px; border:0; padding:3px; background:#4a5160; transition:background .2s; }
+.switch{ width:40px; height:24px; border-radius:12px; border:0; padding:3px; background:#6b7382; transition:background .2s; }
 .switch::after{ content:""; display:block; width:18px; height:18px; border-radius:50%; background:#fff; transition:translate .25s cubic-bezier(.16,1,.3,1); }
 .switch[aria-checked=true]{ background:var(--blue); }
 .switch[aria-checked=true]::after{ translate:16px; }
@@ -39,7 +39,7 @@ button{ cursor:pointer; }
 .check{ padding:16px 18px 18px; }
 .check label{ display:block; font-weight:650; margin-bottom:8px; }
 .check div{ display:flex; gap:8px; }
-.check input{ flex:1; min-width:0; background:var(--field); border:1px solid #4a5160; border-radius:7px; padding:9px 12px; }
+.check input{ flex:1; min-width:0; background:var(--field); border:1px solid #6b7382; border-radius:7px; padding:9px 12px; }
 .check input:focus{ outline:2px solid var(--link); outline-offset:0; border-color:transparent; }
 .check input::placeholder{ color:var(--muted); opacity:1; }
 .check div button{ border:0; border-radius:7px; background:var(--control); padding:0 16px; font-weight:650; }
@@ -72,3 +72,4 @@ button{ cursor:pointer; }
 .cbar span{ display:block; height:100%; }
 .cval{ width:42px; text-align:right; flex:none; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion:reduce){ .switch,.switch::after{ transition:none; } }
+@media (forced-colors:active){ .switch,.check div button,.modeseg button[aria-pressed=true]{ border:2px solid; } .switch{ padding:1px; } .switch::after{ background:ButtonText; } }
