@@ -250,5 +250,5 @@ for (const d of ['outlook.contoso.com', 'outlook.securefirm.com', 'office365logi
 for (const d of ['outlook-login.evil.xyz', 'office365.evil.xyz', 'office365-verify.some-shop.com', 'outlook-login.sharepoint.com', 'gmail-login.some-shop.com']) if (analyze(d).level === 'safe') throw new Error('RT-58 mail name with bait: ' + d)
 console.log('mail names: all OK')
 for (const d of ['www.sbimf.com', 'www.licmf.com', 'www.canarahsbclife.com', 'www.business.hsbc.com.kw', 'www.dtdc.com.au', 'secure.americanexpress.com.bh', 'vodafone.service-now.com', 'yahoo.uservoice.com']) if (analyze(d).level !== 'safe') throw new Error('a real company site: ' + d)
-if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').level === 'safe') throw new Error('a brand with something glued on')
+if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').level === 'safe' || analyze('paypal.uservoice.com').level === 'safe') throw new Error('a brand with something glued on')
 console.log('company sites: all OK')

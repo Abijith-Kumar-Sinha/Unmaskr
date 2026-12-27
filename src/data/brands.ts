@@ -269,14 +269,14 @@ export const INFRA = ['akadns.net', 'edgesuite.net', 'edgekey.net', 'akamaized.n
 // Business services where a customer company gets its own sub-domain and the page is the
 // service's own (a sign-in, a supplier portal), never free-form content someone could
 // write. Survey, form and link services do not belong here.
-export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com', 'uservoice.com',
+export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com',
   'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
 
 // Companies' own addresses on shared business services: linked from the brand's own site, or
 // in everyday use (Cisco Umbrella) and absent from the phishing feed. Exact hosts only. The
 // name is already taken, so nobody else can register it; any other brand name stays suspicious.
 export const VERIFIED_TENANTS = new Set([
-  'aliexpress.onelink.me', 'angel-one.onelink.me', 'angelone.onelink.me', 'discordapp.onelink.me', 'hotstar.onelink.me',
+  'yahoo.uservoice.com', 'aliexpress.onelink.me', 'angel-one.onelink.me', 'angelone.onelink.me', 'discordapp.onelink.me', 'hotstar.onelink.me',
   'icicibank.onelink.me', 'kraken.onelink.me', 'meesho.onelink.me', 'myntra.onelink.me', 'paypay.onelink.me',
   'roblox.onelink.me', 'swiggy.onelink.me', 'tiktoklite.onelink.me', 'walmart.onelink.me',
   'amazon.enterprise.slack.com', 'apple.enterprise.slack.com', 'netflix.enterprise.slack.com', 'dropbox.slack.com',

@@ -338,14 +338,15 @@ function askingForSecrets(root: ParentNode = document): boolean {
 // embed — a YouTube player captioned "youtube.com" — has the iframe on the
 // brand's own domain, so it is skipped.)
 const typedIn = new WeakSet<EventTarget>()
-addEventListener('input', (e) => { if (e.isTrusted && e.target) typedIn.add(e.target) }, true)
+// (Keys and pastes, not 'input': a page's own execCommand makes trusted input events.)
+for (const t of ['keydown', 'paste']) addEventListener(t, (e) => { if (e.isTrusted && (e.target as HTMLElement).isContentEditable) typedIn.add(e.target!) }, true)
 const typed = (el: Element | null): boolean => !!el && (typedIn.has(el) || typed(el.parentElement))
 
 function addressBarIn(box: Element, frame: Element): string | null {
   const els = box.querySelectorAll('div,span,p,input,b,strong')
   for (let i = 0; i < els.length && i < 300; i++) {
     const el = els[i]
-    if (el.contains(frame) || el.closest('a') || typed(el)) continue
+    if (el.contains(frame) || el.closest('a') || ((el as HTMLElement).isContentEditable && typed(el))) continue
     if (!(el.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
     // What the page wrote in the box, never what a person typed.
     const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.readOnly || el.disabled ? el.value : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
