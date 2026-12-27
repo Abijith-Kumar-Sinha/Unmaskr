@@ -48,8 +48,11 @@ export const recordVisit = (registrable: string, sld: string) => inTurn(async ()
 
   const keys = Object.keys(v)
   if (keys.length > MAX_TRACKED) {
-    keys.sort((a, b) => (v[a].day ?? 0) - (v[b].day ?? 0)) // longest unused first; by count, a new site could never stay
-    for (const k of keys.slice(0, keys.length - MAX_TRACKED)) delete v[k]
+    // Keep your regular sites first, so a page can't push them out by opening hundreds of
+    // others; the last 50 places are for whatever was opened most recently.
+    keys.sort((a, b) => (v[b].day ?? 0) - (v[a].day ?? 0))
+    const keep = [...new Set([...keys.filter((k) => v[k].count >= TRUST_THRESHOLD).slice(0, MAX_TRACKED - 50), registrable, ...keys])].slice(0, MAX_TRACKED)
+    for (const k of keys) if (!keep.includes(k)) delete v[k]
   }
   try {
     await chrome.storage.local.set({ [KEY]: v })

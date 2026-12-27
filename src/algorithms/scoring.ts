@@ -220,6 +220,9 @@ export function officialBrandOf(input: string): Brand | null {
   return BRANDS.find((b) => isOfficial(b, registrable, sld, lastLabel, true)) ?? null
 }
 
+/** Two or more words joined by hyphens, one of them bait: 'outlook-login'. */
+const baitLabel = (label: string) => { const w = skel(label).split(/[-_]+/); return w.length > 1 && w.some((x) => LURE_WORDS.includes(x)) }
+
 /** An address only a vetted bank or office can register (hdfc.bank.in, epfo.gov.in). */
 export const onVerifiedRegistry = (input: string) => VERIFIED_SUFFIXES.has(parseHost(input).tld)
 
@@ -382,8 +385,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // for the domain itself. Otherwise 3 visits to a lookalike that slipped past
   // the rules would make it permanently "official" (RT-09, trust poisoning).
   const learned = extraBrands.filter((b) => b.domain !== registrable && !/^[\d.]+$/.test(b.domain) && !b.altDomains?.includes(registrable))
-  // On Microsoft's own hosting every company's address may say Office 365 (office365lds.sharepoint.com).
-  const known = /^(?:sharepoint|onmicrosoft)\.com$/.test(tld) ? BRANDS.filter((b) => b.category !== 'Mail') : BRANDS
+  // On Microsoft's own hosting every company's address may say Office 365 (office365lds.sharepoint.com),
+  // as long as no bait word stands beside it (outlook-login).
+  const known = /^(?:sharepoint|onmicrosoft)\.com$/.test(tld) && !baitLabel(sld) ? BRANDS.filter((b) => b.category !== 'Mail') : BRANDS
   const allBrands = learned.length ? [...known, ...learned] : known
   const substrBrands = allBrands.filter((b) => b.core.length >= 4)
   const sldSkel = skel(sld)
@@ -558,7 +562,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
         ? `The link starts with '${userinfo}', but everything before '@' is ignored — it really goes to ${registrable}.`
         : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`,
       // A site you visit often may well have a country address of its own: ask, don't block.
-      !userinfo && !hosted && !BRAND_ADDRESSES.has(decoy.domain) && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.') ? 0.35 : 0.65)
+      !userinfo && !hosted && (registrable === decoy.domain + '.' + lastLabel && lastLabel.length === 2 && !lure.length || !BRAND_ADDRESSES.has(decoy.domain) && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.')) ? 0.35 : 0.65)
   }
   // The same trick with an address only banks and offices can own (hdfc.bank.in.verify-kyc.top),
   // or with one of a brand's other addresses beside bait (login.live.com.account-check.net).
@@ -698,7 +702,8 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // yesbank.my.salesforce.com); on those it takes a bait word as well.
   const subWords = subdomains.flatMap((x) => skel(x).split(/[-_]+/))
   const subBait = lure.length > 0 || tldSuspicious
-  const subBrand = allBrands.find((b) => b.core.length >= 4 && b.category !== 'Mail' && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
+  const mailBait = SUSPICIOUS_TLDS.has(lastLabel) || subdomains.some(baitLabel) // outlook.<company>.com is their own webmail
+  const subBrand = allBrands.find((b) => b.core.length >= 4 && (b.category !== 'Mail' || mailBait) && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
     // Companies run their own GitHub at github.<their site>, and a learned name is often a
     // plain word (live, weather, office).
     ? !(b.generic || b.core === 'github' || b.category === 'Your site') || subBait
@@ -706,7 +711,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // On a popular site that is not a hosting service, only a whole word counts
     // (amazonses.indeed.com is Indeed's own machine).
     : b.core.length >= 6 && !b.generic && (!(b.common || wellKnown) || lure.length > 0) && subWords.some((w) => (w.length <= 30 || subBait) && standsAlone(b, w)))))
-  if (subBrand && !officialByDomain && (!TENANT_HOSTS.has(registrable) || lure.length > 0)) {
+  if (subBrand && !officialByDomain && (!TENANT_HOSTS.has(registrable) || LURE_WORDS.some((w) => subdomains.some((s) => skel(s).includes(w))))) {
     impersonated = impersonated ?? subBrand
     add('Brand in a sub-domain', `'${subBrand.core}' (${subBrand.name}) appears as a sub-domain, but the real owner is '${registrable}'.`, 0.3)
   }
