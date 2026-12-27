@@ -13,9 +13,8 @@ phishing that names a protected brand, with 0.093 % false warnings on 180,000 or
 message; a help page says what to do after typing something, by country. `scripts/e2e.py` tests the real
 extension in a browser. The IEEE paper describes v0.4.
 
-**Next:** Chrome Web Store (needs a developer account, 1280×800 screenshots and a new icon); decide
-whether "learn the sites I visit" should be a switch that starts off (the store's 2026 rules ask for a
-clear yes); Hindi and Kannada wording, checked by a native speaker; one-letter typos of short names
+**Next:** Chrome Web Store (needs a developer account, 1280×800 screenshots and a new icon);
+Hindi and Kannada wording, checked by a native speaker; one-letter typos of short names
 (`hsbc`); Indic-script spoofing; a user study of the explanations.
 
 *Earlier state (2026-06-14):* rule engine 99.7 % recall / 92.5 % precision / 0 block-FPs;

@@ -53,6 +53,8 @@ button{ cursor:pointer; }
 .more > p{ margin-top:12px; font-size:13px; }
 .row{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:10px; }
 .row b{ font-variant-numeric:tabular-nums; }
+.row small{ display:block; font-size:13px; }
+.row .switch{ flex:none; }
 .modeseg{ display:flex; gap:2px; padding:2px; background:var(--field); border-radius:7px; }
 .modeseg button{ background:none; border:0; border-radius:5px; padding:4px 12px; color:var(--muted); font-weight:600; }
 .modeseg button[aria-pressed=true]{ background:var(--control); color:#fff; }

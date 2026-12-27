@@ -30,7 +30,7 @@ Delivered as a browser extension that stays quiet on ordinary sites, moves the t
 - Say what to do after typing something on a fake site, for the user's country.
 - Scan and flag dangerous links **within** a page before the user clicks.
 - Explainable output: impersonated brand, transformation, risk score.
-- Learn the user's frequently-visited domains and protect lookalikes of those.
+- Optional, off by default: learn the user's frequently-visited domains and protect lookalikes of those.
 
 **Non-functional**
 - Lightweight: a verdict in well under 5 ms.
@@ -76,14 +76,14 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 | Optional ML mode | `features.ts`, `mlScore.ts` | Explainable logistic regression over 20 engine features (popup Rules ⇄ ML toggle, see [`ML.md`](ML.md)) |
 
 **Extension layers**
-- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), moves a dangerous tab to `blocked.html`, sets the badge, learns the sites you open. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
+- `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), moves a dangerous tab to `blocked.html`, sets the badge, and learns the sites you open if you turned that on. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
 - `blocked.ts` — the red warning page. It is the extension's own page, so the fake can't cover, change or remove it. Go to the real site, go back, "I already typed something here", or open it anyway (this tab and site only).
 - `content.ts` — lightweight (~42 KB, no engine inside): yellow bar, link labels, and page checks: a login page that names a brand it isn't (`signin.ts`), fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages. It also holds a tamper-resistant block screen for private windows, where Chrome does not allow the move.
 - `links.ts` — finds the addresses in a pasted message and unwraps redirect links.
 - `help.ts` — what to do now, by country (India, US, UK, Canada, Australia, Singapore, UAE, or anywhere else).
 - `unmask.ts` — the "unmask" screen shared by the block screen and the popup: it first shows the address the fake wants you to read, then the false letters fall off and show what is really there. Text is drawn as shapes (`letters.ts`, made by `scripts/make-letters.py`) so a page cannot swap the font of a warning.
 - `popup.tsx` — a plain answer for the open tab, a box for any link or whole message, the sites you marked as safe, and a Details section with the score, reasons, letter alignment, Rules/ML, counters and recent fakes.
-- `storage.ts` — sites opened (up to 300), counters, recent fakes, safe list (`chrome.storage.local`).
+- `storage.ts` — sites opened (only if turned on, up to 300), counters, recent fakes, safe list (`chrome.storage.local`).
 
 ---
 

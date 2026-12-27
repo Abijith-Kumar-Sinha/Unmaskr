@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import type { Verdict } from '../algorithms/scoring'
 import type { MLVerdict } from '../algorithms/mlScore'
 import type { EditOp } from '../algorithms/editDistance'
-import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, clearHistory, type ScoreMode, type Threat } from './storage'
+import { trustedCount, getStats, getRecent, getEnabled, setEnabled, getScoreMode, setScoreMode, getAllow, addAllow, removeAllow, clearHistory, getLearn, setLearn, type ScoreMode, type Threat } from './storage'
 import { LETTERS } from './letters'
 import { ANYONE, SHORTENERS } from './links'
 import { STAGE_CSS, learned, reason, segments, unmask, type Screen } from './unmask'
@@ -40,6 +40,7 @@ const BLUE = '#6d9bff'
 function Popup() {
   const [tabHost, setTabHost] = useState<string | null>(null)
   const [learned, setLearned] = useState(0)
+  const [learning, setLearning] = useState(false)
   const [stats, setStats] = useState({ scanned: 0, blocked: 0 })
   const [recent, setRecent] = useState<Threat[]>([])
   const [manual, setManual] = useState('')
@@ -70,6 +71,7 @@ function Popup() {
         /* ignore */
       }
       setReady(true)
+      setLearning(await getLearn())
       setLearned(await trustedCount())
       setStats(await getStats())
       setRecent(await getRecent())
@@ -171,7 +173,12 @@ function Popup() {
         {v && (mode === 'ml' && a?.ml ? <MLBlock v={a.ml} /> : <RulesBlock v={v} />)}
         <div className="row"><span>Fakes blocked</span><b>{stats.blocked}</b></div>
         <div className="row"><span>Sites checked</span><b>{stats.scanned}</b></div>
-        <div className="row"><span>Sites you visit often, also protected</span><b>{learned}</b></div>
+        <div className="row">
+          <span>Also protect sites I visit often
+            <small className="muted">Keeps a list of them on this computer.{learning && ` ${learned} so far.`}</small></span>
+          <button className="switch" role="switch" aria-checked={learning} aria-label="Also protect sites I visit often"
+            onClick={() => { setLearning(!learning); void setLearn(!learning).then(trustedCount).then(setLearned) }} />
+        </div>
         {allow.length > 0 && (
           <>
             <h2>Sites you marked as safe</h2>

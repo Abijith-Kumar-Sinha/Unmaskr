@@ -6,7 +6,7 @@ import { setPopularList } from '../algorithms/popular'
 import { skeleton } from '../algorithms/confusables'
 import { LETTERS } from './letters'
 import { linksIn } from './links'
-import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, ENABLED_KEY } from './storage'
+import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, getLearn, setLearn, ENABLED_KEY, LEARN_KEY } from './storage'
 
 declare const __PG_DEMO__: boolean
 
@@ -171,6 +171,8 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
 })
 
 chrome.runtime.onInstalled.addListener(() => {
+  // Versions before 0.8 learned without asking: drop that list unless it was asked for.
+  void getLearn().then((on) => { if (!on) return setLearn(false) }).catch(() => {})
   chrome.action.setBadgeTextColor?.({ color: '#0a0b12' }).catch(() => {})
 })
 
@@ -265,7 +267,7 @@ let ctxStale = true
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return
   if (changes['pg_allow']) { engineCtx = null; verdicts.clear() }
-  else if (changes['pg_visits']) ctxStale = true // learned sites may have changed
+  else if (changes['pg_visits'] || changes[LEARN_KEY]) ctxStale = true // learned sites may have changed
 })
 async function context() {
   await popularReady

@@ -138,8 +138,10 @@ def main():
         page.evaluate("() => { document.links[2].href = 'http://secure-paypal.xyz/' }"); 
         say(until(lambda: page.evaluate("() => !!document.links[2].nextElementSibling?.classList.contains('pg-flag')")), "a link given a new address is checked again")
 
+        # Learning is off until asked for: nothing is written down
+        say(not sw.evaluate("async () => (await chrome.storage.local.get('pg_visits')).pg_visits"), "no list of opened sites is kept by default")
         # RT-45: a site "learned" by being opened often is never offered as the real one
-        sw.evaluate("() => chrome.storage.local.set({pg_visits: {'sunnydale-bank.com': {count: 9, sld: 'sunnydale-bank'}}})")
+        sw.evaluate("() => chrome.storage.local.set({pg_learn: true, pg_visits: {'sunnydale-bank.com': {count: 9, sld: 'sunnydale-bank'}}})")
         page.goto("http://sunnyda1e-bank.com/"); until(seen); got = seen()
         say("Check this address" in got and "real" not in got, "learned site is not called real:", got[:110])
         page.goto("http://reload-me.com/"); page.wait_for_timeout(400)
@@ -175,6 +177,11 @@ def main():
         heard = sw.evaluate("() => self.heard.join()"); say("typed.example" in heard and "sunny" not in heard and "secret" not in heard, "what you type is never read")
         # The demo links on the project's page
         open_("https://example.com/#unmaskr-test=hdfcbank-kyc.xyz"); say(until(stopped), "demo link ->", page.url[:60])
+
+        # The switch in Details, and what turning it off deletes
+        opt = ctx.new_page(); opt.goto(sw.url.replace("background.js", "popup.html")); opt.click("summary"); sws = opt.get_by_role("switch", name="Also protect sites I visit often")
+        was = sws.get_attribute("aria-checked"); sws.click(); opt.wait_for_timeout(300); left = sw.evaluate("async () => (await chrome.storage.local.get(['pg_visits', 'pg_learn']))")
+        say(was == "true" and left == {"pg_learn": False}, "turning learning off deletes the list ->", left); opt.close()
 
         # The popup reads a whole message and shows its worst link
         pop = ctx.new_page(); pop.goto(sw.url.replace("background.js", "popup.html"))

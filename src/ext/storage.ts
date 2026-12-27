@@ -1,7 +1,7 @@
 /// <reference types="chrome" />
 import type { Brand } from '../data/brands'
 
-// Learns the domains you visit repeatedly and turns them into extra "brands"
+// If you turn it on: learns the domains you visit repeatedly and turns them into extra "brands"
 // to protect, so lookalikes of YOUR sites are flagged too. Everything is kept
 // in chrome.storage.local on this device only - nothing leaves the browser.
 
@@ -33,9 +33,24 @@ const inTurn = (f: () => Promise<void>): Promise<void> => {
   return p
 }
 
+/** 'Also protect sites I visit often': off until the person turns it on. */
+export const LEARN_KEY = 'pg_learn'
+export const getLearn = async (): Promise<boolean> => {
+  try {
+    return (await chrome.storage.local.get(LEARN_KEY))[LEARN_KEY] === true
+  } catch {
+    return false
+  }
+}
+/** Off also deletes the list. */
+export const setLearn = (on: boolean) => inTurn(async () => {
+  await chrome.storage.local.set({ [LEARN_KEY]: on })
+  if (!on) await chrome.storage.local.remove(KEY)
+})
+
 export const recordVisit = (registrable: string, sld: string) => inTurn(async () => {
   // (Not a bare IP address: your router must not make the one next to it look fake.)
-  if (!registrable || !sld || sld.length < 4 || /^[\d.]+$/.test(registrable)) return
+  if (!registrable || !sld || sld.length < 4 || /^[\d.]+$/.test(registrable) || !(await getLearn())) return
   const v = await getVisits()
   const cur = v[registrable] ?? { count: 0, sld }
   // Once a day at most: a page that reloads itself must not become a learned site.
@@ -63,6 +78,7 @@ export const recordVisit = (registrable: string, sld: string) => inTurn(async ()
 
 /** Visited-enough domains, as extra brands to screen lookalikes against. */
 export async function getTrustedBrands(): Promise<Brand[]> {
+  if (!(await getLearn())) return []
   const v = await getVisits()
   const out: Brand[] = []
   for (const [registrable, info] of Object.entries(v)) {

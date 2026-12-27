@@ -56,15 +56,14 @@ Warns you when a website only pretends to be your bank, a shop or another site y
 > message? Paste all of it into the popup for a plain answer. If you already typed
 > something on a fake site, one page tells you what to do now (in India: call 1930).
 > 169 brands are protected out of the box (Indian banks, UPI apps and
-> government portals plus global tech, social, shopping, banking and crypto brands), and it also
-> learns the sites you use most.
+> government portals plus global tech, social, shopping, banking and crypto brands).
 >
 > **Private by design.** Everything runs on your device. Unmaskr makes **no
 > network requests** — no servers, no accounts, no tracking, no analytics. It checks
 > page addresses, link text, the page title and *whether* a password field exists —
-> never what you type, your passwords, or your files. It keeps a short list of the sites
-> you open (up to 300 names, on your device, clearable in the popup) so it can warn about
-> look-alikes of those too. Your browsing never leaves your browser. (It's open-source — read the code.)
+> never what you type, your passwords, or your files. If you turn on "Also protect sites
+> I visit often" (off by default), it keeps a list of up to 300 site names on your device;
+> turning it off deletes the list. Your browsing never leaves your browser. (It's open-source — read the code.)
 >
 > **Not a replacement for Chrome's Safe Browsing — a complement to it.** Safe Browsing
 > is great at known-bad URLs; Unmaskr focuses on the look-alike domains that slip
@@ -96,8 +95,8 @@ behaviour.)
 
 | Declared | Type | Justification |
 |----------|------|---------------|
-| `http://*/*`, `https://*/*` | `host_permissions` | Required to read the **address** of each page you visit and the links on it, so the domain can be checked for look-alikes in real time. The content script (`content.js`) reads page and link addresses, link text, the page title / `og:site_name`, whether a password, OTP or card field is present (never its value), and the addresses of embedded frames, to detect look-alike links and fake login pages. It sends these strings only to the extension's own background worker for analysis; none of it is transmitted, and only the names of opened sites are kept (see `storage`). Same host scope lets the background worker read the active tab's URL to set the badge. |
-| `storage` | API permission | Stores the names of up to 300 opened sites with day counts (to also warn about look-alikes of *your* frequent sites), counters and the last 8 fakes stopped, sites you marked as safe, and settings, in `chrome.storage.local`; the address of a page that was stopped, for the session only, in `chrome.storage.session`. Never synced or transmitted. |
+| `http://*/*`, `https://*/*` | `host_permissions` | Required to read the **address** of each page you visit and the links on it, so the domain can be checked for look-alikes in real time. The content script (`content.js`) reads page and link addresses, link text, the page title / `og:site_name`, whether a password, OTP or card field is present (never its value), and the addresses of embedded frames, to detect look-alike links and fake login pages. It sends these strings only to the extension's own background worker for analysis; none of it is transmitted or kept (the one exception, off by default, is under `storage`). Same host scope lets the background worker read the active tab's URL to set the badge. |
+| `storage` | API permission | Stores settings, sites you marked as safe, counters and the last 8 fakes stopped in `chrome.storage.local`; only if the user turns on "Also protect sites I visit often", the names of up to 300 opened sites with day counts, deleted when it is turned off; the address of a page that was stopped, for the session only, in `chrome.storage.session`. Never synced or transmitted. |
 
 **Content-script scope.** `content_scripts.matches` is `http://*/*` and `https://*/*`
 only (no `file://` access).
@@ -112,8 +111,9 @@ narrow host list. Access is used solely for local detection; nothing is sent any
 ## Privacy practices (Web Store "Privacy" tab)
 
 - **Single purpose:** as above.
-- **Data handled:** nothing is transmitted off the device. Local only: the names of up to
-  300 opened sites, counters, the last 8 fakes stopped, sites marked as safe, settings.
+- **Data handled:** nothing is transmitted off the device. Local only: counters,
+  the last 8 fakes stopped, sites marked as safe, settings; and, only after the user turns on a
+  switch that starts off, the names of up to 300 opened sites.
   The store counts local-only handling too, so check the form's current wording on *web
   history* before answering. (See `PRIVACY.md` for the full policy.)
 - **Remote code:** None. All code ships in the package; no `eval`, no remotely hosted

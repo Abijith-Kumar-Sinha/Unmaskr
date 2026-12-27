@@ -1,6 +1,6 @@
 # Unmaskr — Privacy Policy
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 **Short version: Unmaskr does everything on your device and uploads nothing.
 There are no servers, no accounts, no tracking, and no third parties. Your browsing
@@ -40,9 +40,11 @@ looks at, what it stores, and what it does **not** do.
 
 All of it is in Chrome's own extension storage, **on your device only**:
 
-- **The names of up to 300 sites you open, and on how many days.** After a few days a
-  site becomes one of "your sites", so Unmaskr can also warn about look-alikes of the
-  sites *you* use. Sites opened in private (incognito) windows are not recorded.
+- **Only if you turn it on** ("Also protect sites I visit often" under Details in the
+  popup, off by default): the names of up to 300 sites you open, and on how many days.
+  After a few days a site becomes one of "your sites", and Unmaskr also warns about
+  look-alikes of it. Turning the switch off deletes the list. Sites opened in private
+  (incognito) windows are never recorded.
 - **Counters** (sites checked, fakes stopped) and **the last 8 fakes stopped**.
 - **Sites you marked as safe**, removable one by one in the popup, and your settings.
 - **For the current browser session only:** the address of a page that was stopped, so
@@ -70,7 +72,7 @@ All of it is in Chrome's own extension storage, **on your device only**:
 ## Your control
 
 - **Turn it off anytime** with the on/off switch in the popup.
-- **Clear your history** (sites opened, counters, recent fakes) with "Clear my history"
+- **Clear your history** (the list of sites, counters, recent fakes) with "Clear my history"
   under Details in the popup.
 - **Erase everything** by removing the extension. Clearing Chrome's browsing data does
   *not* erase it.
