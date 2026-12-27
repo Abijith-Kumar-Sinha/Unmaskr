@@ -22,6 +22,8 @@ export interface Brand {
   // The name is one letter away from everyday words (iCloud / cloud, Twitch / switch), so
   // a near match needs the same first letter and a single edit.
   nearWord?: boolean
+  // Where the site opens, when the bare domain doesn't answer.
+  home?: string
   // Longer ordinary words that contain the name and are nobody's disguise.
   notIn?: string[]
 }
@@ -46,7 +48,7 @@ export const BRANDS: Brand[] = [
   { name: 'Paytm', core: 'paytm', domain: 'paytm.com', category: 'Payments', ownsName: true,
     altDomains: ['paytmmoney.com', 'paytmmall.com', 'paytmbank.com', 'paytmpayments.com', 'paytm.business', 'paytminsurance.co.in'] },
   { name: 'PhonePe', core: 'phonepe', domain: 'phonepe.com', category: 'Payments', ownsName: true },
-  { name: 'Google Pay', core: 'gpay', domain: 'gpay.app', category: 'Payments', common: true, nearWord: true },
+  { name: 'Google Pay', core: 'gpay', domain: 'pay.google.com', category: 'Payments', common: true, nearWord: true },
   { name: 'BHIM', core: 'bhim', domain: 'bhimupi.org.in', category: 'Payments' },
   { name: 'Razorpay', core: 'razorpay', domain: 'razorpay.com', category: 'Payments', ownsName: true },
   { name: 'PayPal', core: 'paypal', domain: 'paypal.com', category: 'Payments', ownsName: true,
@@ -77,11 +79,11 @@ export const BRANDS: Brand[] = [
   // Logistics / Gov
   { name: 'India Post', core: 'indiapost', domain: 'indiapost.gov.in', category: 'Logistics', altDomains: ['ippbonline.com'] },
   { name: 'IRCTC', core: 'irctc', domain: 'irctc.co.in', category: 'Travel', altDomains: ['irctc.com', 'irctctourism.com'] },
-  { name: 'EPFO', core: 'epfindia', domain: 'epfindia.gov.in', category: 'Government', notIn: ['cprindia'], altDomains: ['epfo.gov.in'] },
+  { name: 'EPFO', core: 'epfindia', domain: 'epfo.gov.in', category: 'Government', notIn: ['cprindia'], altDomains: ['epfindia.gov.in'] },
   // Added in the red-team pass (gap B): Indian government-scheme, telecom and
   // insurance lures from the India smishing wave, plus more banks and the
   // global brands that dominate brand-phishing reports.
-  { name: 'Income Tax Department', core: 'incometax', domain: 'incometax.gov.in', category: 'Government', altDomains: ['incometaxindia.gov.in'] },
+  { name: 'Income Tax Department', core: 'incometax', domain: 'incometax.gov.in', home: 'www.incometax.gov.in', category: 'Government', altDomains: ['incometaxindia.gov.in'] },
   { name: 'UIDAI (Aadhaar)', core: 'uidai', domain: 'uidai.gov.in', category: 'Government', nearWord: true, notIn: ['guidai'] },
   { name: 'DigiLocker', core: 'digilocker', domain: 'digilocker.gov.in', category: 'Government', altDomains: ['digitallocker.gov.in'] },
   { name: 'Parivahan (e-Challan)', core: 'parivahan', domain: 'parivahan.gov.in', category: 'Government' },
@@ -90,7 +92,7 @@ export const BRANDS: Brand[] = [
   { name: 'IndusInd Bank', core: 'indusind', domain: 'indusind.com', category: 'Bank' },
   { name: 'Yes Bank', core: 'yesbank', domain: 'yesbank.in', category: 'Bank', notIn: ['wesbank'] },
   { name: 'IDFC FIRST Bank', core: 'idfcfirstbank', domain: 'idfcfirstbank.com', category: 'Bank', altDomains: ['idfcbank.com', 'idfcfirst.bank.in'] },
-  { name: 'Union Bank of India', core: 'unionbankofindia', domain: 'unionbankofindia.co.in', category: 'Bank' },
+  { name: 'Union Bank of India', core: 'unionbankofindia', domain: 'unionbankofindia.bank.in', category: 'Bank', altDomains: ['unionbankofindia.co.in'] },
   { name: 'Bajaj Finserv', core: 'bajajfinserv', domain: 'bajajfinserv.in', category: 'Finance',
     altDomains: ['bajajfinservmarkets.in', 'bajajfinservhealth.in'] },
   // Airtel group national sites listed explicitly (a telecom must not own every TLD).
@@ -185,7 +187,7 @@ export const BRANDS: Brand[] = [
   { name: 'Vodafone', core: 'vodafone', domain: 'vodafone.com', category: 'Telecom', altDomains: ['vodafonecu.gr'], ownsName: true },
   { name: 'Indian Bank', core: 'indianbank', common: true, nearWord: true, domain: 'indianbank.in', category: 'Bank' },
   { name: 'Bank of India', core: 'bankofindia', domain: 'bankofindia.co.in', category: 'Bank', altDomains: ['bankofindia.com'] },
-  { name: 'Central Bank of India', core: 'centralbankofindia', domain: 'centralbankofindia.co.in', category: 'Bank', altDomains: ['centralbank.bank.in'] },
+  { name: 'Central Bank of India', core: 'centralbankofindia', domain: 'centralbank.bank.in', category: 'Bank', altDomains: ['centralbankofindia.co.in'] },
   { name: 'Indian Overseas Bank', core: 'iobnet', common: true, nearWord: true, domain: 'iob.in', category: 'Bank', altDomains: ['iobnet.co.in', 'iob.bank.in'] },
   { name: 'UCO Bank', core: 'ucobank', common: true, nearWord: true, domain: 'ucobank.com', category: 'Bank', altDomains: ['uco.bank.in'] },
   { name: 'Federal Bank', core: 'federalbank', common: true, nearWord: true, domain: 'federalbank.co.in', category: 'Bank', altDomains: ['federal.bank.in'] },
@@ -193,7 +195,7 @@ export const BRANDS: Brand[] = [
   { name: 'RBL Bank', core: 'rblbank', common: true, nearWord: true, domain: 'rblbank.com', category: 'Bank', altDomains: ['rbl.bank.in'] },
   { name: 'Bandhan Bank', core: 'bandhanbank', domain: 'bandhanbank.com', category: 'Bank', altDomains: ['bandhan.bank.in'] },
   { name: 'AU Small Finance Bank', core: 'aubank', common: true, nearWord: true, domain: 'aubank.in', category: 'Bank', altDomains: ['au.bank.in'] },
-  { name: 'Karnataka Bank', core: 'karnatakabank', domain: 'karnatakabank.com', category: 'Bank' },
+  { name: 'Karnataka Bank', core: 'karnatakabank', domain: 'karnatakabank.bank.in', category: 'Bank', altDomains: ['karnatakabank.com'] },
   { name: 'South Indian Bank', core: 'southindianbank', domain: 'southindianbank.com', category: 'Bank' },
   { name: 'ICICI Direct', core: 'icicidirect', domain: 'icicidirect.com', category: 'Finance' },
   { name: 'HDFC Life', core: 'hdfclife', domain: 'hdfclife.com', category: 'Insurance', altDomains: ['apps-hdfclife.com'] },
@@ -216,7 +218,7 @@ export const BRANDS: Brand[] = [
   { name: 'IndiGo', core: 'goindigo', domain: 'goindigo.in', category: 'Travel' },
   { name: 'BookMyShow', core: 'bookmyshow', domain: 'bookmyshow.com', category: 'Media' },
   { name: 'Hotstar', core: 'hotstar', common: true, nearWord: true, domain: 'hotstar.com', category: 'Media', altDomains: ['jiohotstar.com'] },
-  { name: 'NSDL', core: 'nsdl', domain: 'nsdl.co.in', category: 'Finance', altDomains: ['nsdl.com'] },
+  { name: 'NSDL', core: 'nsdl', domain: 'nsdl.com', category: 'Finance', altDomains: ['nsdl.co.in'] },
   { name: 'PM-KISAN', core: 'pmkisan', domain: 'pmkisan.gov.in', category: 'Government' },
   { name: 'GST Portal', core: 'gstindia', common: true, nearWord: true, domain: 'gst.gov.in', category: 'Government' },
   // Rarely phished by name (0-4 live hosts of 393k) but their names sit in many ordinary

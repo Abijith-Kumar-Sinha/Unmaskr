@@ -381,8 +381,10 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // Learned ("your site") brands are lookalike *targets* only — never a pass
   // for the domain itself. Otherwise 3 visits to a lookalike that slipped past
   // the rules would make it permanently "official" (RT-09, trust poisoning).
-  const learned = extraBrands.filter((b) => b.domain !== registrable && !b.altDomains?.includes(registrable))
-  const allBrands = learned.length ? [...BRANDS, ...learned] : BRANDS
+  const learned = extraBrands.filter((b) => b.domain !== registrable && !/^[\d.]+$/.test(b.domain) && !b.altDomains?.includes(registrable))
+  // On Microsoft's own hosting every company's address may say Office 365 (office365lds.sharepoint.com).
+  const known = /^(?:sharepoint|onmicrosoft)\.com$/.test(tld) ? BRANDS.filter((b) => b.category !== 'Mail') : BRANDS
+  const allBrands = learned.length ? [...known, ...learned] : known
   const substrBrands = allBrands.filter((b) => b.core.length >= 4)
   const sldSkel = skel(sld)
 
@@ -696,7 +698,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // yesbank.my.salesforce.com); on those it takes a bait word as well.
   const subWords = subdomains.flatMap((x) => skel(x).split(/[-_]+/))
   const subBait = lure.length > 0 || tldSuspicious
-  const subBrand = allBrands.find((b) => b.core.length >= 4 && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
+  const subBrand = allBrands.find((b) => b.core.length >= 4 && b.category !== 'Mail' && (subWords.some((w) => nameThenBait(b, w)) || (subWords.includes(b.core)
     // Companies run their own GitHub at github.<their site>, and a learned name is often a
     // plain word (live, weather, office).
     ? !(b.generic || b.core === 'github' || b.category === 'Your site') || subBait
