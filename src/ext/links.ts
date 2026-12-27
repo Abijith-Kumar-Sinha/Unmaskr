@@ -51,6 +51,16 @@ export const SHORTENERS = new Set(['t.co', 'bit.ly', 'tinyurl.com', 'goo.gl', 'i
 
 const LINK = /https?:\/\/[^\s<>"'()]+|(?<![\p{L}\p{N}@._-])(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]{2,}(?![\p{L}\p{N}@])(?:[/:?#][^\s<>"'()]*)?/giu
 
+// Character by character: a pattern here could be made to run for ever by a long row of emoji.
+function trim(s: string): string {
+  const c = [...s]
+  let a = 0
+  let b = c.length
+  while (a < b && !/[\p{L}\p{N}[]/u.test(c[a])) a++
+  while (b > a && !/[\p{L}\p{M}\p{N}/=&%#+\]-]/u.test(c[b - 1])) b--
+  return c.slice(a, b).join('')
+}
+
 /** The links in a pasted message, each followed to where it goes. One pasted address is
  *  returned as it is. */
 export function linksIn(text: string): string[] {
@@ -64,7 +74,7 @@ export function linksIn(text: string): string[] {
   for (const m of alone ? [t] : t.match(LINK) ?? []) {
     for (let s of alone ? [m] : m.split(/,(?=https?:)/i)) {
       // Marks around an address: “…”, (…), and WhatsApp's *bold* and _italic_. No address ends in one.
-      s = s.replace(/^[^\p{L}\p{N}[]+|(?:[^\p{L}\p{M}\p{N}/=&%#+\]-]|\p{Extended_Pictographic})+$/gu, '')
+s = trim(s)
       if (!alone) {
         // 'www.sbi-kyc.top.Thank you': a missing space after the full stop.
         const stuck = s.match(/^((?:https?:\/\/)?[^/?#]*\.[^./?#]+)\.(\p{Lu}\p{Ll}+)$/u)

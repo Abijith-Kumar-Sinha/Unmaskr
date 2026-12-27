@@ -98,6 +98,8 @@ addEventListener('click', (e) => {
   const b = !e.detail ? sh.activeElement?.closest('button')
     : deaf ? [...sh.querySelectorAll('button')].find((x) => inside(x.getBoundingClientRect())) : sh.elementFromPoint(e.clientX, e.clientY)?.closest('button')
   if (!b?.onclick) return
+  // Under a dialog only the way to the real site works: a page could place its dialog so that a click in it lands on Dismiss.
+  if (deaf && !/^(?:real|go)$/.test(b.className)) return
   e.stopImmediatePropagation()
   b.onclick(e as PointerEvent)
 }, true)
@@ -163,9 +165,11 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
     const top = document.elementFromPoint(b.left + b.width / 2, b.top + Math.min(8, b.height / 2))
     return !!top && top !== host
   }
-  const opened = new MutationObserver(() => { if (covered()) fight() })
+  const opening = () => { if (covered()) fight(); put(true) }
+  // (A FAQ answer that unfolds has an 'open' too, but stays where it is.)
+  const opened = new MutationObserver((ms) => { if (ms.some((m) => m.target.nodeName !== 'DETAILS' && (m.target as Element).hasAttribute('open'))) opening() })
   opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
-  const toggled = (e: Event) => { if (e.target !== host) { if (covered()) fight() } else if (live && !isOpen()) put() }
+  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if ((e.target as Element).hasAttribute?.('popover') && (e as ToggleEvent).newState === 'open') opening() }
   addEventListener('toggle', toggled, true)
   host.addEventListener('toggle', toggled)
   const look = () => later(500, () => {
@@ -333,11 +337,15 @@ function askingForSecrets(root: ParentNode = document): boolean {
 // while neither the page nor the iframe belongs to that brand. (A genuine
 // embed — a YouTube player captioned "youtube.com" — has the iframe on the
 // brand's own domain, so it is skipped.)
+const typedIn = new WeakSet<EventTarget>()
+addEventListener('input', (e) => { if (e.isTrusted && e.target) typedIn.add(e.target) }, true)
+const typed = (el: Element | null): boolean => !!el && (typedIn.has(el) || typed(el.parentElement))
+
 function addressBarIn(box: Element, frame: Element): string | null {
   const els = box.querySelectorAll('div,span,p,input,b,strong')
   for (let i = 0; i < els.length && i < 300; i++) {
     const el = els[i]
-    if (el.contains(frame) || el.closest('a') || (el as HTMLElement).isContentEditable) continue
+    if (el.contains(frame) || el.closest('a') || typed(el)) continue
     if (!(el.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
     // What the page wrote in the box, never what a person typed.
     const text = (el instanceof HTMLInputElement ? (el.type === 'password' ? '' : el.readOnly || el.disabled ? el.value : el.defaultValue) : el.children.length ? '' : el.textContent ?? '').trim()
@@ -375,8 +383,9 @@ async function pageChecks() {
   const host = pageHost()
   const secrets = askingForSecrets()
 
-  // Suspicious domain + a live password/OTP field → escalate to a block.
-  if (v && v.level === 'suspicious' && secrets && !learned(v.brand!)) {
+  // Suspicious domain + a live password/OTP field → escalate to a block. (Not for a mere likeness
+  // to a site you visit: dgvcl.com and mgvcl.com are two real power companies.)
+  if (v && v.level === 'suspicious' && secrets && !(learned(v.brand!) && v.signals.length === 1)) {
     pageWarned = true
     return void (await block(v, { secrets: true }))
   }

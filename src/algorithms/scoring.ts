@@ -562,7 +562,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
         ? `The link starts with '${userinfo}', but everything before '@' is ignored — it really goes to ${registrable}.`
         : `'${decoy.domain}' is glued onto the front of ${registrable} to make it look official.`,
       // A site you visit often may well have a country address of its own: ask, don't block.
-      !userinfo && !hosted && (registrable === decoy.domain + '.' + lastLabel && lastLabel.length === 2 && !lure.length || !BRAND_ADDRESSES.has(decoy.domain) && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.')) ? 0.35 : 0.65)
+      !userinfo && !hosted && (registrable === decoy.domain + '.' + lastLabel && lastLabel.length === 2 && !lure.length && !SUSPICIOUS_TLDS.has(lastLabel) || !BRAND_ADDRESSES.has(decoy.domain) && decoy.category === 'Your site' && registrable.startsWith(decoy.domain + '.')) ? 0.35 : 0.65)
   }
   // The same trick with an address only banks and offices can own (hdfc.bank.in.verify-kyc.top),
   // or with one of a brand's other addresses beside bait (login.live.com.account-check.net).

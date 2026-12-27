@@ -221,6 +221,7 @@ for (const [t, want] of Object.entries({
   '(www.hdfcbank.com)': 'www.hdfcbank.com', '\u201cwww.hdfcbank.com\u201d': 'www.hdfcbank.com', 'https://www.hdfcbank.com!': 'www.hdfcbank.com', 'visit sbi-kyc.xyz?id=22 now': 'sbi-kyc.xyz',
   'Your a/c is debited with Rs.500/- on 12/12/2026.': '', 'swiggy@icici': '', 'ramesh@okaxis': '', 'sbi.kyc.officer@gmail.com': '', 'paypal.com@evil.xyz': 'evil.xyz',
 })) { const got = linksIn(t).map((x) => analyze(x).host).join(); if (got !== want) throw new Error(`links in '${t}': '${got}', expected '${want}'`) }
+{ const t = performance.now(); linksIn('https://a.com/' + '\u{1F449}'.repeat(20000) + 'x see http://sbi-kyc.xyz/' + '!'.repeat(20000)); if (performance.now() - t > 500) throw new Error('RT-63: a row of emoji must not hold the checker: ' + (performance.now() - t)) }
 console.log('links in a message: all OK')
 
 // ── Sign-in pages: whose name is in the title? ──
@@ -235,7 +236,7 @@ for (const [t, want] of Object.entries({
   'State Bank of India - Personal Banking': 'State Bank of India', 'Steam Community :: Sign In': 'Steam', 'DHL Parcel | Payment': 'DHL', 'USPS.com - Tracking': 'USPS', 'Apple ID | Sign in': 'Apple',
   'PhonePe | Login': 'PhonePe', 'Log in to your PayPal account': 'PayPal', 'Sign in - Google Accounts': 'Google', 'Sign in to your Microsoft account': 'Microsoft', 'HDFC Bank NetBanking': 'HDFC Bank',
   'Welcome to ICICI Bank Internet Banking': 'ICICI Bank', 'Netflix': 'Netflix', 'Log into Facebook': 'Facebook', 'Login \u2022 Instagram': 'Instagram', 'Amazon Sign-In': 'Amazon', 'Amazon.in Sign In': 'Amazon',
-  'Paytm KYC Update': 'Paytm', 'SBI YONO Login': 'SBI', 'Your PayPal account is limited': 'PayPal', 'Pay\u200bPal: log in': 'PayPal', 'UPS: Track a package': 'UPS', 'BHIM UPI - Login': 'BHIM', 'Bank of India - Internet Banking': 'Bank of India', 'Apple: Sign in': 'Apple',
+  'Paytm KYC Update': 'Paytm', 'SBI YONO Login': 'SBI', 'Your PayPal account is limited': 'PayPal', 'Pay\u200bPal: log in': 'PayPal', 'Sign in with PayPal': 'PayPal', 'Pay with PayPal': 'PayPal', 'UPS: Track a package': 'UPS', 'BHIM UPI - Login': 'BHIM', 'Bank of India - Internet Banking': 'Bank of India', 'Apple: Sign in': 'Apple',
 })) if (brandInTitle(t)?.name !== want) throw new Error(`title '${t}': ${brandInTitle(t)?.name}, expected ${want}`)
 for (const h of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.1', '172.20.1.1', '169.254.1.1', '[::1]', '[fe80::1]', '[fd00::1]', 'printer', 'nas.local', 'router.home.arpa', 'my.nas.lan']) if (!LOCAL.test(h)) throw new Error('your own network: ' + h)
 for (const h of ['10.evil-login.com', '127.evil.com', '192.168.evil.com', '172.16.evil.com', '172.32.1.1', '8.8.8.8', '[2001:db8::1]', 'localhost.evil.com', 'evil.com', 'local.evil.com']) if (LOCAL.test(h)) throw new Error('RT-57: on the internet: ' + h)
@@ -248,6 +249,6 @@ console.log('sign-in pages: all OK')
 for (const d of ['outlook.contoso.com', 'outlook.securefirm.com', 'office365login.medius.com', 'office365lds.sharepoint.com', 'contoso.sharepoint.com', 'gmail.some-shop.com']) if (analyze(d).level !== 'safe') throw new Error('mail name, false alarm: ' + d)
 for (const d of ['outlook-login.evil.xyz', 'office365.evil.xyz', 'office365-verify.some-shop.com', 'outlook-login.sharepoint.com', 'gmail-login.some-shop.com']) if (analyze(d).level === 'safe') throw new Error('RT-58 mail name with bait: ' + d)
 console.log('mail names: all OK')
-for (const d of ['www.sbimf.com', 'www.licmf.com', 'www.canarahsbclife.com', 'www.business.hsbc.com.kw', 'www.dtdc.com.au', 'secure.americanexpress.com.bh', 'vodafone.service-now.com']) if (analyze(d).level !== 'safe') throw new Error('a real company site: ' + d)
+for (const d of ['www.sbimf.com', 'www.licmf.com', 'www.canarahsbclife.com', 'www.business.hsbc.com.kw', 'www.dtdc.com.au', 'secure.americanexpress.com.bh', 'vodafone.service-now.com', 'yahoo.uservoice.com']) if (analyze(d).level !== 'safe') throw new Error('a real company site: ' + d)
 if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').level === 'safe') throw new Error('a brand with something glued on')
 console.log('company sites: all OK')

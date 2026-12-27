@@ -269,7 +269,7 @@ export const INFRA = ['akadns.net', 'edgesuite.net', 'edgekey.net', 'akamaized.n
 // Business services where a customer company gets its own sub-domain and the page is the
 // service's own (a sign-in, a supplier portal), never free-form content someone could
 // write. Survey, form and link services do not belong here.
-export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com',
+export const TENANT_HOSTS = new Set(['coupahost.com', 'salesforce.com', 'goskope.com', 'securly.com', 'okta.com', 'service-now.com', 'uservoice.com',
   'myworkdayjobs.com', 'successfactors.com', 'zscaler.net', 'uribl.com'])
 
 // Companies' own addresses on shared business services: linked from the brand's own site, or
