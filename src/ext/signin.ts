@@ -1,5 +1,6 @@
 // Which protected brand does a sign-in page call itself? (Pure, so scripts/test.ts can check it.)
 import { BRANDS, type Brand } from '../data/brands'
+import { ANYONE } from './links'
 
 // Your own router, office machine or test server: not on the internet, so nobody's fake.
 export const LOCAL = /^(?:localhost|(?:127|10)(?:\.\d+){3}|(?:192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d+){2}|\[(?:::1\]|f[cde])[^\]]*\]?|[^.[]+|(?:[^.]+\.)+(?:local|lan|home|internal|localhost|home\.arpa))$/
@@ -17,6 +18,7 @@ const whole = (w: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])${w.r
  *  name for a whole part: a well-known site may well write about Netflix. */
 export function brandInTitle(raw: string, strict = false): Brand | null {
   let text = raw.normalize('NFKC').replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+  text = text.replace(/\bMicrosoft (?:Word|Excel|PowerPoint) - /g, '') // how old PDFs are titled
   // Other banks' names that contain one of ours; and 'Sign in with Google', 'Pay using Paytm'.
   text = text.replace(/\b(?:reserve|development|import|industrial|exim) bank of india\b/giu, ' ')
   // Unless that is all it says: then the page has given no other name.
@@ -28,4 +30,63 @@ export function brandInTitle(raw: string, strict = false): Brand | null {
     if (strict || b.generic || b.common || /^(?:Steam|Discord|UPS)$/.test(b.name)) return parts.includes(tidy(b.name)) || (!b.generic && b.core.length >= 5 && parts.includes(b.core))
     return whole(b.name, b.name.length === 3 || b.name === 'BHIM' ? 'u' : 'iu').test(text) || (b.core.length >= 5 && whole(b.core, 'iu').test(text))
   }) ?? null
+}
+
+// Services where anyone can put up a page in minutes. Half of a year's phishing pages sat on
+// one. (Not every shared host: companies sign in at their own zendesk.com or sharepoint.com.)
+const FREE = new RegExp('(?:^|\\.)(?:' + ['pages\\.dev', 'workers\\.dev', 'r2\\.dev', 'vercel\\.app', 'netlify\\.app', 'web\\.app', 'firebaseapp\\.com', 'github\\.io', 'gitbook\\.io', 'webflow\\.io',
+  'weebly\\.com', 'weeblysite\\.com', 'square\\.site', 'wixsite\\.com', 'wixstudio\\.(?:com|io)', 'blogspot\\.[a-z.]{2,6}', 'wordpress\\.com', 'godaddysites\\.com', 'framer\\.(?:app|website|media|ai)', 'typedream\\.app', 'carrd\\.co',
+  'glitch\\.me', 'surge\\.sh', 'studio\\.site', 'mystrikingly\\.com', 'jimdofree\\.com', 'jimdosite\\.com', 'webnode\\.[a-z]+', 'yolasite\\.com', 'webador\\.com', 'notion\\.site', 'craftum\\.io', 'webcindario\\.com',
+  '000webhostapp\\.com', 'infinityfreeapp\\.com', 'somee\\.com', 'bolt\\.host', 'lovable\\.app', 'replit\\.(?:app|dev)', 'repl\\.co', 'onrender\\.com', 'herokuapp\\.com', 'amplifyapp\\.com', 'wasmer\\.app', 'fly\\.dev', 'pantheonsite\\.io',
+  'dweb\\.link', 'w3s\\.link', 'cloudflare-ipfs\\.com', 'ipfs\\.io', 'duckdns\\.org', 'trycloudflare\\.com', 'ngrok-free\\.app', 'plesk\\.page', 'cprapid\\.com', 'mybluehost\\.me', 'web\\.core\\.windows\\.net', 's3[a-z0-9.-]*\\.amazonaws\\.com', 'digitaloceanspaces\\.com'].join('|') + ')$')
+// …and those of them that only keep files or posts: a password typed there has no honest place to go.
+const FILES = /(?:^|\.)(?:r2\.dev|blogspot\.[a-z.]{2,6}|dweb\.link|w3s\.link|cloudflare-ipfs\.com|ipfs\.io|surge\.sh|webflow\.io|gitbook\.io|weebly\.com|weeblysite\.com|godaddysites\.com|framer\.(?:app|website)|typedream\.app|web\.core\.windows\.net|s3[a-z0-9.-]*\.amazonaws\.com|digitaloceanspaces\.com)$/
+
+// Words that give no name of their own.
+const NO_NAME = /(?<![\p{L}\p{N}])(?:log|sign|in|into|on|up|login|signin|logon|to|or|of|for|by|at|your|my|our|the|a|an|is|id|account|accounts|welcome|secure|official|site|website|online|net|banking|internet|mobile|personal|corporate|retail|web|webmail|mail|mailbox|app|apps|home|homepage|page|verify|verified|verification|confirm|security|update|upgrade|kyc|password|payment|payments|parcel|tracking|track|results|please|and|continue|portal|customer|user|join|now|with|access|sso|community|platform|package|delivery|shipment|pay|wallet|wallets|extension|extensions|browser|chrome|hardware|crypto|getting|get|started|start|download|live|desktop|pro|support|help|center|centre|service|services|business|policy|privacy|terms|appeal|form|request|badge|blue|tick|check|free|new|us|uk|en|io|com|org|co|connect|recovery|recover|enter|webflow|gitbook|google|slides|drawings|docs|sheets|forms|copyright|store|shop|card|gift|bonus|event|reward|rewards|claim|r|tm|usa|has|been|locked|suspended|restricted|limited|warning|action|required|alert|notice|bridge|decentralized|gateway|digital|asset|exchange|trading|starting|introducing|device|bitcoin|cryptocurrency|blockchain|ethereum|based)(?![\p{L}\p{N}])/giu
+const words = (s: string) => ` ${s.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}&]+/gu, ' ').trim().toLowerCase()} `
+const NAMES = BRANDS.flatMap((b) => [...new Set([words(b.name), ` ${b.core} `, ...(b.called ?? []).map(words)])].map((n) => ({ n, b })))
+  .filter(({ n }) => n.length > 4).sort((x, y) => y.n.length - x.n.length)
+
+/** The brand a title says the page IS, giving no other name. 'MetaMask® Login | Getting started'
+ *  says so; 'How to recover your WhatsApp account' and 'Netflix | My film blog' only mention one. */
+export function claimsToBe(raw: string): Brand | null {
+  let t = words(raw.slice(0, 500))
+  let who: Brand | null = null
+  for (const { n, b } of NAMES) {
+    if (!t.includes(n)) continue
+    who ??= b
+    t = t.split(n).join(' | ') // a mark, so the words on either side can't join up into another name
+  }
+  return who && !/[\p{L}\p{N}]/u.test(t.replace(NO_NAME, ' ').replace(/\d/g, '')) ? who : null
+}
+
+/** 'MetaMask®', 'Trezor.io/Start®': on a free page the mark is there to look official. */
+export function marked(raw: string): Brand | null {
+  for (const m of raw.slice(0, 500).split(/[®™]/).slice(0, -1)) {
+    const before = words(m)
+    const hit = NAMES.find(({ n }) => before.endsWith(n) || / (?:io|com) start $/.test(before) && before.includes(n))
+    if (hit) return hit.b
+  }
+  return null
+}
+
+export interface Pretence { brand: Brand | null; host: 'free' | 'shared' | 'own'; always: boolean }
+/** What a page passes itself off as. `always`: warn at once. Otherwise only if it asks for a
+ *  password. `official`: the address is a brand's own, `wellKnown`: a much visited site. */
+export function pretends(p: { host: string; title: string; official: boolean; wellKnown: boolean }): Pretence | null {
+  // Google's address, but anyone can publish a page there and call it 'AT&T Mail'.
+  if (p.host in ANYONE) {
+    const b = claimsToBe(p.title.replace(/\b(?:Google (?:Slides|Drawings|Docs|Sheets|Forms|Drive|Sites)|Microsoft Forms)\b/g, ' '))
+    return b && !b.name.startsWith(ANYONE[p.host]) ? { brand: b, host: 'shared', always: true } : null
+  }
+  if (p.official || LOCAL.test(p.host)) return null
+  if (FREE.test(p.host) && !p.wellKnown) {
+    const b = claimsToBe(p.title) ?? marked(p.title)
+    if (b) return { brand: b, host: 'free', always: true }
+  }
+  const b = brandInTitle(p.title, p.wellKnown) ?? (p.wellKnown ? null : claimsToBe(p.title))
+  // Companies run their own GitHub at github.<their site>, and every one's webmail says Outlook.
+  if (b && b.category !== 'Mail' && !(b.core === 'github' && p.host.startsWith('github.') && p.wellKnown)) return { brand: b, host: 'own', always: false }
+  return FILES.test(p.host) && !p.wellKnown ? { brand: null, host: 'free', always: false } : null
 }

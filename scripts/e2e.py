@@ -48,6 +48,9 @@ PAGES = {
     "/unhide-part": '<!doctype html><div id="d" hidden><input type="password"></div><script>setTimeout(() => d.hidden = false, 2000)</script>',
     "/late-login": '<!doctype html><title>PayPal: log in</title><iframe src="/late-part"></iframe>',
     "/late-part": '<!doctype html><body><script>setTimeout(() => document.body.innerHTML = "<input type=password>", 2500)</script>',
+    "/wallet": '<!doctype html><meta charset="utf-8"><title>MetaMask® Login | Getting started with MetaMask</title><h1>MetaMask</h1><a href="/next">Continue</a>',
+    "/blog-post": '<!doctype html><title>How to recover your WhatsApp account | Tips for Mum</title><h1>Tips</h1>',
+    "/slides": '<!doctype html><title>AT&T Mail - Google Slides</title><h1>AT&T</h1>',
     "/form-window": '<!doctype html><title>Shop</title><div style="position:fixed;top:60px;width:400px;height:300px"><div>accounts.google.com</div><form><input type="hidden" name="parentElement"><iframe src="/frame"></iframe></form></div>',
     "hog.example": """<!doctype html><script>const r = () => Array.from({length: 5}, () => 'bcdfghjklmnpqrstvwxz'[Math.random() * 20 | 0]).join('')
 const add = () => document.body.replaceChildren(...Array.from({length: 3000}, () => Object.assign(document.createElement('a'), {textContent: 'x ', href: 'http://' + Array.from({length: 40}, r).join('-') + '.pages.dev/'})))
@@ -82,6 +85,12 @@ CASES = {
     "http://random-shop-page.com/late-login": "bar",       # added to the frame later
     "http://google.sn.cn/shadow-login": "block",
     "http://random-shop-page.com/form-window": "bar",      # RT-66: a form that hides its own parent
+    "http://some-page.webflow.io/wallet": "bar",           # a brand's name on a free page, no password box yet
+    "http://some-page.webflow.io/blog-post": None,         # only mentions one
+    "http://some-page.webflow.io/school-login": "bar",     # a password on a page builder
+    "http://docs.google.com/slides": "bar",                # anyone can publish there
+    "http://docs.google.com/blog-post": None,
+    "http://random-shop-page.com/wallet": None,            # its own address, and asks for nothing
     "http://random-shop-page.com/school-login": None,
     "http://mail.some-company.com/mail-login": None,
     "http://netbanking.hdfc.bank.in/hdfc-login": None,

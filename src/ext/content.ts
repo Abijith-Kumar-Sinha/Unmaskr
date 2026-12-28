@@ -4,7 +4,7 @@
 import type { Verdict } from '../algorithms/scoring'
 import { BRANDS, type Brand } from '../data/brands'
 import { ANYONE, SHORTENERS, unwrap } from './links'
-import { LOCAL, brandInTitle } from './signin'
+import { pretends, type Pretence } from './signin'
 import { STAGE_CSS, animate, arrow, blockWords, draw, el, learned, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
@@ -446,7 +446,18 @@ async function fakeBrowserWindow(): Promise<{ shown: string; brand: string } | n
   return null
 }
 
-let named: { title: string; brand: Brand | null } | null = null // the last title read: pages are looked at again and again
+// What the page passes itself off as (signin.ts). Pages are looked at again and again, so the
+// last answer is kept.
+let named: { title: string; is: Pretence | null } | null = null
+async function pretence(host: string, official: boolean, v: Verdict | null): Promise<Pretence | null> {
+  const clean = (t: string) => t.replace(/\p{Default_Ignorable_Code_Point}+/gu, '').replace(/\s+/g, ' ').slice(0, 500)
+  let title = `${clean(document.title)} | ${clean(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '')}`
+  if (/\P{ASCII}/u.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
+  // (The demo build has a practice page on 127.0.0.1.)
+  const as = __PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host) ? 'practice.example' : host
+  if (named?.title !== title) named = { title, is: pretends({ host: as, title, official, wellKnown: v?.signals[0]?.label === 'Well-known site' }) }
+  return named.is
+}
 
 async function pageChecks() {
   if (pageWarned || leaving || pinned.has(HOST)) return
@@ -482,7 +493,7 @@ async function pageChecks() {
   // or one the user marked as safe — NOT a "learned" site, or a page could get itself
   // learned and switch these checks off (trust poisoning).
   const [offi, allowed] = await ask([{ op: 'official', input: host }, { op: 'allowed', input: host }])
-  if (offi || allowed) return
+  if (allowed) return
   const registrable = v?.registrable ?? host
 
   const warn = (title: string, text: string, real?: Brand) => {
@@ -496,20 +507,14 @@ async function pageChecks() {
     return warn('Don’t enter your password here', 'This login page was made inside your browser and has no real address, a trick used to hide fake logins.')
   }
 
-  // A login that names a brand it isn't.
-  // (The demo build has a practice page on 127.0.0.1.)
-  if (!LOCAL.test(host) || (__PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host))) {
-    const clean = (t: string) => t.replace(/\p{Default_Ignorable_Code_Point}+/gu, '').replace(/\s+/g, ' ').slice(0, 500)
-    let title = `${clean(document.title)} | ${clean(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '')}`
-    if (/\P{ASCII}/u.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
-    const wellKnown = v?.signals[0]?.label === 'Well-known site'
-    if (named?.title !== title) named = { title, brand: brandInTitle(title, wellKnown) }
-    let b = named.brand
-    // Companies run their own GitHub at github.<their site>.
-    if (b?.core === 'github' && host.startsWith('github.') && wellKnown) b = null
-    if (b && (secrets || hidingSecrets())) {
-      return warn(`This may not be ${b.name}`, `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
-    }
+  const p = await pretence(host, !!offi, v)
+  if (offi && !p) return
+  if (p && (p.always || secrets || hidingSecrets())) {
+    const b = p.brand
+    if (!b) return warn('Don’t type your password here', 'This page is on a free website service, where anyone can put one up. A real sign-in is hardly ever there.')
+    return warn(`This may not be ${b.name}`, p.host === 'shared' ? `Anyone can make a page on ${ANYONE[host]}, and this one uses ${b.name}’s name. Don’t trust its links or type anything.`
+      : p.host === 'free' ? `It uses ${b.name}’s name, but it is on a free website service, where anyone can put up a page.`
+        : `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
   }
 
   // A fake browser window (BitB).

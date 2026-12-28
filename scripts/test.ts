@@ -246,7 +246,7 @@ for (const [t, want] of Object.entries({
 console.log('links in a message: all OK')
 
 // ── Sign-in pages: whose name is in the title? ──
-import { LOCAL, brandInTitle } from '../src/ext/signin'
+import { LOCAL, brandInTitle, pretends } from '../src/ext/signin'
 for (const t of ['Online Booking | Patient sign in', 'General Ledger - Log in', 'Apple Valley School District - Parent login', 'Red Apple Orchard | Member login', 'Chase High School | Staff login',
   'Steam deck tips and tricks | Forum - Sign in', 'RBI Retail Direct | Reserve Bank of India', 'Login | Export-Import Bank of India', 'Small Industries Development Bank of India - Vendor Login',
   'Dr. Bhim Rao Ambedkar College - Student Login', 'Buy Inverter & UPS Online - Login', 'Sign in with Google | Zoho', 'Checkout - pay using Paytm', 'Discover the library - Sign in', 'Outlook', 'Outlook Web App', 'my sbi notes - sign in', 'Sign in', '']) {
@@ -273,3 +273,19 @@ console.log('mail names: all OK')
 for (const d of ['www.sbimf.com', 'www.licmf.com', 'www.canarahsbclife.com', 'www.business.hsbc.com.kw', 'www.dtdc.com.au', 'secure.americanexpress.com.bh', 'vodafone.service-now.com', 'yahoo.uservoice.com']) if (analyze(d).level !== 'safe') throw new Error('a real company site: ' + d)
 if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').level === 'safe' || analyze('paypal.uservoice.com').level === 'safe') throw new Error('a brand with something glued on')
 console.log('company sites: all OK')
+
+// What a page passes itself off as (v0.9): on a free host the title alone is enough, if it gives no other name.
+const says = (host: string, title: string, o = {}) => { const p = pretends({ host, title, official: false, wellKnown: false, ...o }); return p && `${p.brand?.name ?? '-'} ${p.host}${p.always ? '' : ' if password'}` }
+for (const [host, title, want] of [
+  ['x.webflow.io', 'MetaMask® Login® | Getting started with MetaMask | ', 'MetaMask free'], ['x.gitbook.io', 'Trezor.io/Start® | Starting Up Your Device | Trezor® | ', 'Trezor free'],
+  ['x.vercel.app', 'Meta for Business - Page Appeal | ', 'Facebook free'], ['x.github.io', 'Facebook | Your Account Has Been Locked', 'Facebook free'], ['x.weebly.com', 'Home | AT&T | ', 'AT&T free'],
+  ['x.weebly.com', 'Outlook Web App | ', 'Outlook free'], ['docs.google.com', 'AT&T - Google Slides | Google Docs', 'AT&T shared'], ['shop.example', 'PayPal: Log in | ', 'PayPal own if password'],
+  ['shop.example', 'Meta Business Help Center | ', 'Facebook own if password'], ['files.r2.dev', 'Document | ', '- free if password'],
+  // Honest pages that only mention a brand, or are someone's own work
+  ['tips.blogspot.com', 'How to recover your WhatsApp account | Tips for Mum', 'WhatsApp own if password'], ['films.github.io', 'Netflix | My film blog | ', 'Netflix own if password'], ['someone.vercel.app', 'My portfolio | ', null],
+  ['docs-xyz.gitbook.io', 'Connect a MetaMask wallet | XYZ Docs', 'MetaMask own if password'], ['docs.google.com', 'Budget 2026 - Google Sheets | Google Docs', null], ['docs.google.com', 'Why we left Netflix - Google Docs | Google Docs', null],
+  ['shop.example', 'Microsoft Word - Terms.doc | ', null], ['webmail.college.example', 'Outlook | ', null], ['192.168.1.1', 'PayPal: Log in | ', null],
+] as [string, string, string | null][]) if (says(host, title) !== want) throw new Error(`pretends(${host}, '${title}') = ${says(host, title)}, expected ${want}`)
+if (says('x.sharepoint.com', 'OneDrive | ')?.includes('free') || says('facebook.github.io', 'Facebook | ', { official: true }) || says('popular.github.io', 'Telegram | ', { wellKnown: true })?.includes('free')) throw new Error('a company at its own address, or a much visited site')
+{ const t = performance.now(); pretends({ host: 'x.webflow.io', title: '®'.repeat(500), official: false, wellKnown: false }); pretends({ host: 'x.webflow.io', title: 'meta '.repeat(100), official: false, wellKnown: false }); if (performance.now() - t > 200) throw new Error('a title built to be slow') }
+console.log('what a page pretends to be: all OK')
