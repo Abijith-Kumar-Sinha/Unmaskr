@@ -322,7 +322,8 @@ Build tools with known holes were updated (they never ship).
 **Real pages:** 61 of 87 loaded, no warning. **Browser test:** 70 of 70.
 
 **Still open, accepted:** a page can delete our small link labels, or change a link's address after we
-read it (the fake itself is still stopped when it opens). A password box in a frame from *another* site is not seen (R-3), nor one that is
+read it (the fake itself is still stopped when it opens). A password box in a frame from *another* site is not seen (R-3), nor one in
+an `<embed>` inside a web component, nor one that is
 uncovered by style alone until someone clicks or types near it. Someone who has already broken
 Chrome's own page sandbox could read or change the extension's settings.
 

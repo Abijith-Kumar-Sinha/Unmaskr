@@ -35,7 +35,14 @@ const later = (ms: number, f: () => void) => { scheduler.postTask(f, { delay: ms
 // A page can hide what a <form> says about itself behind its own fields (<input
 // name="parentElement">), so anything that may be a form is asked through the prototype (RT-66).
 const parentOf = Object.getOwnPropertyDescriptor(Node.prototype, 'parentElement')!.get as (this: Node) => HTMLElement | null
-const { closest, hasAttribute, querySelectorAll } = Element.prototype
+const { closest, querySelectorAll } = Element.prototype
+const within = (t: EventTarget | null, what: string): boolean => {
+  try {
+    return !!closest.call(t as Element, what)
+  } catch {
+    return false // the window or the document, not an element
+  }
+}
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
 type Op = 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
@@ -96,7 +103,7 @@ const pinned = new Map<string, () => void>()
 const roots = new Map<HTMLElement, ShadowRoot>()
 addEventListener('click', (e) => {
   // An open dialog makes everything outside it deaf, our bar on top of it included.
-  const deaf = e.target instanceof Element && !!closest.call(e.target, 'dialog:modal')
+  const deaf = within(e.target, 'dialog:modal')
   const sh = e.isTrusted && (roots.get(e.target as HTMLElement) ?? (deaf && [...roots.values()][0]))
   if (!sh) return
   const inside = (r: DOMRect) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
@@ -174,7 +181,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   // (A FAQ answer that unfolds has an 'open' too, but stays where it is.)
   const opened = new MutationObserver((ms) => { if (ms.some((m) => m.target.nodeName !== 'DETAILS' && (m.target as Element).hasAttribute('open'))) opening() })
   opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
-  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if (e.target instanceof Element && hasAttribute.call(e.target, 'popover') && (e as ToggleEvent).newState === 'open') opening() }
+  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if (within(e.target, '[popover]') && (e as ToggleEvent).newState === 'open') opening() }
   addEventListener('toggle', toggled, true)
   host.addEventListener('toggle', toggled)
   const look = () => later(500, () => {
