@@ -316,9 +316,24 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
   return res
 }
 
+// Tabs take turns of a few milliseconds, with a pause after each. Otherwise a page full of
+// slow links held up the warning about a fake in another tab for up to 19 s (RT-65).
+let queue: Promise<unknown> = Promise.resolve()
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type !== 'pg-engine' || sender.id !== chrome.runtime.id || !Array.isArray(msg.items)) return
   const items = (msg.items as { op?: unknown; input?: unknown }[]).slice(0, 500)
-  Promise.all(items.map((it) => answer(it?.op, it?.input))).then(sendResponse, () => sendResponse([]))
+  const out: unknown[] = []
+  const slice = async () => {
+    const t = performance.now()
+    while (out.length < items.length && performance.now() - t < 8) out.push(await answer(items[out.length]?.op, items[out.length]?.input))
+  }
+  void (async () => {
+    while (out.length < items.length) {
+      const mine = queue.then(slice)
+      queue = mine.catch(() => {}).then(() => new Promise((done) => setTimeout(done, 4)))
+      await mine
+    }
+    return out
+  })().then(sendResponse, () => sendResponse([]))
   return true // answer asynchronously
 })

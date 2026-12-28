@@ -25,6 +25,8 @@ BADGES = [
     (A("https://onlinesbi.sbi.bank.in/", "www.onlinesbi.sbi"), False),
     (A("https://evil-shop.top/", "www.hdfcbank.com"), True),
     (A("https://evil-shop.top/", "hdfc.bank.in"), True),
+    ('<p><svg width="80" height="20"><a href="http://secure-paypal.xyz"><text y="15">pay</text></a></svg></p>', True),   # RT-68: drawings and pictures
+    ('<p><map name="m"><area href="http://secure-paypal.xyz"></map></p>', True),
     ('<div contenteditable>' + A("http://secure-paypal.xyz") + '</div>', False),  # a mail being written
 ]
 PAGES = {
@@ -35,6 +37,12 @@ PAGES = {
     "/mail-login": '<!doctype html><title>Outlook</title><input type="password">',
     "/secret-login": '<!doctype html><title>PayPal: log in</title><input type="text" style="-webkit-text-security:disc">',
     "/faq": '<!doctype html><title>Help</title>' + '<details><summary>Q</summary>A</details>' * 12,
+    "/frame-login": '<!doctype html><title>PayPal: log in</title><iframe src="/school-login"></iframe>',
+    "/shadow-login": '<!doctype html><title>PayPal: log in</title><div id="h"></div><script>h.attachShadow({mode: "closed"}).innerHTML = "<input type=password>"</script>',
+    "/form-window": '<!doctype html><title>Shop</title><div style="position:fixed;top:60px;width:400px;height:300px"><div>accounts.google.com</div><form><input type="hidden" name="parentElement"><iframe src="/frame"></iframe></form></div>',
+    "hog.example": """<!doctype html><script>const r = () => Array.from({length: 5}, () => 'bcdfghjklmnpqrstvwxz'[Math.random() * 20 | 0]).join('')
+const add = () => document.body.replaceChildren(...Array.from({length: 3000}, () => Object.assign(document.createElement('a'), {textContent: 'x ', href: 'http://' + Array.from({length: 40}, r).join('-') + '.pages.dev/'})))
+onload = () => { add(); setInterval(add, 1500) }</script><body>""",
     "/typed": '<!doctype html><title>x</title><div style="position:fixed"><input id="t"><input id="p" type="password"><iframe src="/frame"></iframe></div>',
     "/form": '<!doctype html><title>x</title><form method="post" action="http://secure-paypal.xyz/posted"><button>Pay</button></form>',
 }
@@ -54,6 +62,10 @@ CASES = {
     "http://kervzani-zulkari-velmuko.pages.dev/": "bar",   # a made-up name on pages.dev
     "http://kervzani-zulkari-velmuko.pages.dev/school-login": "block",   # …that asks for a password
     "http://green-energy-blog.pages.dev/school-login": None,
+    "http://random-shop-page.com/frame-login": "bar",      # RT-67: the password box in a frame…
+    "http://random-shop-page.com/shadow-login": "bar",     # …or in a closed web component
+    "http://google.sn.cn/shadow-login": "block",
+    "http://random-shop-page.com/form-window": "bar",      # RT-66: a form that hides its own parent
     "http://random-shop-page.com/school-login": None,
     "http://mail.some-company.com/mail-login": None,
     "http://netbanking.hdfc.bank.in/hdfc-login": None,
@@ -135,8 +147,16 @@ def main():
         say(not seen(), "paused: nothing comes back when the page changes")
         sw.evaluate("() => chrome.storage.local.set({pg_enabled: true})"); say(until(seen), "switched on again: the bar is back")
 
+        # RT-65: a tab full of slow links must not hold up the warning in another tab
+        hog = ctx.new_page(); hog.goto("http://hog.example/"); hog.wait_for_timeout(1200); slow = []
+        for _ in range(4):
+            other = ctx.new_page(); t = time.time(); open_("http://secure-paypal.xyz/", other)
+            while STOPPED not in other.url and time.time() - t < 12: other.wait_for_timeout(20)
+            slow.append(round(time.time() - t, 2)); other.close()
+        hog.close(); say(max(slow) < 1.5, "warnings while another tab floods the checker, seconds:", slow)
+
         page.goto("http://links.example/"); page.wait_for_timeout(1500)
-        flags = page.evaluate("() => [...document.querySelectorAll('a')].map(a => !!a.nextElementSibling?.classList.contains('pg-flag'))")
+        flags = page.evaluate("() => [...document.querySelectorAll('a,area')].map(a => !!(a.ownerSVGElement ?? a).nextElementSibling?.classList.contains('pg-flag'))")
         wrong = [h for (h, want), got in zip(BADGES, flags) if want != got]
         say(not wrong, f"{len(flags)} link badges", wrong)
         page.evaluate("() => { document.links[2].href = 'http://secure-paypal.xyz/' }"); 

@@ -32,6 +32,11 @@ let pageWarned = false
 declare const scheduler: { postTask(f: () => void, o: { delay: number }): Promise<unknown> }
 const later = (ms: number, f: () => void) => { scheduler.postTask(f, { delay: ms }).catch(() => {}) }
 
+// A page can hide what a <form> says about itself behind its own fields (<input
+// name="parentElement">), so anything that may be a form is asked through the prototype (RT-66).
+const parentOf = Object.getOwnPropertyDescriptor(Node.prototype, 'parentElement')!.get as (this: Node) => HTMLElement | null
+const { closest, hasAttribute, querySelectorAll } = Element.prototype
+
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
 type Op = 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
@@ -91,7 +96,7 @@ const pinned = new Map<string, () => void>()
 const roots = new Map<HTMLElement, ShadowRoot>()
 addEventListener('click', (e) => {
   // An open dialog makes everything outside it deaf, our bar on top of it included.
-  const deaf = !!(e.target as Element).closest?.('dialog:modal')
+  const deaf = e.target instanceof Element && !!closest.call(e.target, 'dialog:modal')
   const sh = e.isTrusted && (roots.get(e.target as HTMLElement) ?? (deaf && [...roots.values()][0]))
   if (!sh) return
   const inside = (r: DOMRect) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
@@ -169,7 +174,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   // (A FAQ answer that unfolds has an 'open' too, but stays where it is.)
   const opened = new MutationObserver((ms) => { if (ms.some((m) => m.target.nodeName !== 'DETAILS' && (m.target as Element).hasAttribute('open'))) opening() })
   opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
-  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if ((e.target as Element).hasAttribute?.('popover') && (e as ToggleEvent).newState === 'open') opening() }
+  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if (e.target instanceof Element && hasAttribute.call(e.target, 'popover') && (e as ToggleEvent).newState === 'open') opening() }
   addEventListener('toggle', toggled, true)
   host.addEventListener('toggle', toggled)
   const look = () => later(500, () => {
@@ -328,6 +333,16 @@ function askingForSecrets(root: ParentNode = document): boolean {
   }
   return false
 }
+/** The same, inside web components (closed ones too: extensions may look) and frames of the
+ *  same site. It visits every element, so it runs only where the answer matters. */
+function hidingSecrets(root: ParentNode = document, deep = 0): boolean {
+  if (deep > 5) return false
+  for (const e of root.querySelectorAll('*')) {
+    const inner = e instanceof HTMLIFrameElement ? e.contentDocument : e instanceof HTMLElement ? chrome.dom.openOrClosedShadowRoot(e) : null
+    if (inner && (askingForSecrets(inner) || hidingSecrets(inner, deep + 1))) return true
+  }
+  return false
+}
 
 // Browser-in-the-browser: a fake pop-up drawn inside the page, with a fake
 // address bar showing a brand's sign-in address above an iframe that actually
@@ -350,7 +365,7 @@ addEventListener('keydown', (e) => { if (e.isTrusted && (e.target as HTMLElement
 addEventListener('paste', (e) => { if (e.isTrusted && (e.target as HTMLElement).isContentEditable) setTimeout(atCaret) }, true)
 
 function addressBarIn(box: Element, frame: Element): string | null {
-  const els = box.querySelectorAll('div,span,p,input,b,strong')
+  const els = querySelectorAll.call(box, 'div,span,p,input,b,strong')
   for (let i = 0; i < els.length && i < 300; i++) {
     const el = els[i]
     if (el.contains(frame) || el.closest('a') || ((el as HTMLElement).isContentEditable && typedIn.has(el))) continue
@@ -373,8 +388,8 @@ async function fakeBrowserWindow(): Promise<{ shown: string; brand: string } | n
     } catch {
       /* srcdoc / about:blank */
     }
-    let el = f.parentElement
-    for (let i = 0; el && i < 5; i++, el = el.parentElement) {
+    let el = parentOf.call(f)
+    for (let i = 0; el && i < 5; i++, el = parentOf.call(el)) {
       const pos = getComputedStyle(el).position
       if (pos !== 'fixed' && pos !== 'absolute') continue
       const shown = addressBarIn(el, f)
@@ -385,11 +400,13 @@ async function fakeBrowserWindow(): Promise<{ shown: string; brand: string } | n
   return null
 }
 
+let named: { title: string; brand: Brand | null } | null = null // the last title read: pages are looked at again and again
+
 async function pageChecks() {
   if (pageWarned || leaving || pinned.has(HOST)) return
   const v = pageVerdict
   const host = pageHost()
-  const secrets = askingForSecrets()
+  const secrets = askingForSecrets() || ((v?.level === 'suspicious' || location.protocol === 'blob:') && hidingSecrets())
 
   // Suspicious domain + a live password/OTP field → escalate to a block. (Not for a mere likeness
   // to a site you visit: dgvcl.com and mgvcl.com are two real power companies.)
@@ -435,15 +452,16 @@ async function pageChecks() {
 
   // A login that names a brand it isn't.
   // (The demo build has a practice page on 127.0.0.1.)
-  if (secrets && (!LOCAL.test(host) || (__PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host)))) {
-const clean = (t: string) => t.replace(/\p{Default_Ignorable_Code_Point}+/gu, '').replace(/\s+/g, ' ').slice(0, 500)
+  if (!LOCAL.test(host) || (__PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host))) {
+    const clean = (t: string) => t.replace(/\p{Default_Ignorable_Code_Point}+/gu, '').replace(/\s+/g, ' ').slice(0, 500)
     let title = `${clean(document.title)} | ${clean(document.querySelector('meta[property="og:site_name"]')?.getAttribute('content') ?? '')}`
     if (/\P{ASCII}/u.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
     const wellKnown = v?.signals[0]?.label === 'Well-known site'
-    let b = brandInTitle(title, wellKnown)
+    if (named?.title !== title) named = { title, brand: brandInTitle(title, wellKnown) }
+    let b = named.brand
     // Companies run their own GitHub at github.<their site>.
     if (b?.core === 'github' && host.startsWith('github.') && wellKnown) b = null
-    if (b) {
+    if (b && (secrets || hidingSecrets())) {
       return warn(`This may not be ${b.name}`, `It asks for your password, but ${registrable || host} is not ${b.name}’s address.`, b)
     }
   }
@@ -492,7 +510,9 @@ function flagLink(a: HTMLAnchorElement, danger: boolean, label: string, title: s
   flag.title = title
   ensureLinkStyle()
   flags.set(a, flag)
-  a.insertAdjacentElement('afterend', flag)
+  let at: Element = a // a label can't show inside a drawing: put it after the whole of it
+  while (at instanceof SVGElement && at.ownerSVGElement) at = at.ownerSVGElement
+  at.after(flag)
 }
 
 // Link text that is itself an address ("www.hdfcbank.com", "https://paypal.com/x").
@@ -510,26 +530,39 @@ const linkInput = (u: URL) => (u.username ? `${u.protocol}//${u.username}${u.pas
 const seen = new WeakMap<HTMLAnchorElement, string>()
 const flags = new WeakMap<HTMLAnchorElement, HTMLElement>()
 
+// Links in a drawing (SVG) and areas of a picture are links too.
+const LINKS = 'a[*|href],area[href]'
+const hrefOf = (a: HTMLAnchorElement): string => {
+  const h = a.href as string | SVGAnimatedString
+  if (typeof h === 'string') return h
+  try {
+    return new URL(h.baseVal, document.baseURI).href
+  } catch {
+    return ''
+  }
+}
+
 async function scanLinks() {
   const here = pageHost()
-  const anchors = document.querySelectorAll<HTMLAnchorElement>('a[href]')
+  const anchors = document.querySelectorAll<HTMLAnchorElement>(LINKS)
   let flagged = 0
   // Pass 1: collect the new links; pass 2 (after one batched engine call) flags them.
   const todo: { a: HTMLAnchorElement; u: URL; host: string; shown: string | null }[] = []
   anchors.forEach((a) => {
     // Never write a badge into something being typed: it would be sent with the message.
-    if (seen.get(a) === a.href || a.isContentEditable) return
-    seen.set(a, a.href)
+    const href = hrefOf(a)
+    if (seen.get(a) === href || a.isContentEditable) return
+    seen.set(a, href)
     if (flags.has(a)) { flags.get(a)!.remove(); flags.delete(a); delete a.dataset.pg }
     let u: URL
     try {
-      u = unwrap(new URL(a.href, location.href))
+      u = unwrap(new URL(href))
     } catch {
       return
     }
     // A data:text/html link opens a page that has no address at all.
     if (u.protocol === 'data:') {
-      if (/^data:text\/html/i.test(a.href)) {
+      if (/^data:text\/html/i.test(href)) {
         flagLink(a, false, '⚠ hidden page', 'Unmaskr: this link opens a page with no real address (data: URL) — a way to hide a fake login.')
         flagged++
       }
@@ -610,7 +643,7 @@ async function isEnabled(): Promise<boolean> {
 
 function forgetLinks() {
   document.querySelectorAll('.pg-flag').forEach((e) => e.remove())
-  document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((a) => {
+  document.querySelectorAll<HTMLAnchorElement>(LINKS).forEach((a) => {
     a.removeAttribute('data-pg')
     seen.delete(a)
   })

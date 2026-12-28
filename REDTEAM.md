@@ -300,8 +300,30 @@ structural attacks stay at 0 %. v0.8.1, 174 brands (6,252 attacks): **9.4 %**, b
 end. What stands behind that page is the browser test and the two rounds above.
 
 **New residual risk.** In a private window Chrome does not let an extension show its own page, so the
-warning is still drawn inside the fake there. A page inside a closed web component can hide its
-password box from the login check. An `inert` page leaves our yellow bar visible but its buttons dead.
+warning is still drawn inside the fake there. An `inert` page leaves our yellow bar visible but its buttons dead.
+
+## 6d. Check before the Chrome Web Store (v0.8.1 → v0.8.2, 2026-12-29)
+
+Read: every script in the store package. Attacked: the built extension, with 40 local hostile pages, and
+the checker with addresses and messages built to be slow. By the author's own tools, not an outside tester.
+
+| ID | Problem in v0.8.1 | Fixed in v0.8.2 |
+|---|---|---|
+| RT-65 | **Serious.** One tab full of long `pages.dev` links kept the shared checker busy: the warning about a fake in another tab came 7 to 19 s late (normally 0.1 s). The new rule of v0.8.1 made each such link slower. | Tabs take turns of a few milliseconds. With five hostile tabs a fake is stopped in about 0.1 s. |
+| RT-66 | A form with a field named `parentElement` hid a fake sign-in window from the check. | Forms are asked through the browser's own functions, which a page cannot rename. |
+| RT-67 | A password box in a web component, or in a frame of the same site, was not seen: no "This may not be PayPal" bar, and a suspicious site was not stopped. | Both are searched, closed components too. |
+| RT-68 | Links inside a drawing (SVG) or a picture map got no label. | Checked like other links. |
+
+**Held up:** no remote code, `eval` or HTML built from text; no network request; nothing a website can open
+or message; only the `storage` permission; clobbered `document` functions, a page that rewrites itself, a
+strict style policy; no address or message took over 30 ms; no known holes in React, the only library shipped.
+Build tools with known holes were updated (they never ship).
+
+**Real pages:** 53 of 72 loaded, no warning. **Browser test:** 63 of 63.
+
+**Still open, accepted:** a page can delete our small link labels (the fake itself is still stopped when it
+opens). A password box in a frame from *another* site is not seen (R-3). Someone who has already broken
+Chrome's own page sandbox could read or change the extension's settings.
 
 ---
 
