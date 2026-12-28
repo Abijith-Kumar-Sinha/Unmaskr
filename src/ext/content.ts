@@ -593,7 +593,7 @@ async function scanLinks() {
     const danger = v.level === 'dangerous'
     if (ownSideSites && !danger && v.brand?.name === pageBrandName && !v.homoglyphs.length && !u.username) continue
     flagLink(a, danger, danger ? '⚠ fake' : '⚠ risky',
-      `Unmaskr: ${v.host} ${danger ? 'looks like a fake of' : 'may imitate'} ${v.brand ? v.brand.name : 'a brand'} (risk ${v.score}/100)`)
+      v.brand || v.homoglyphs.length ? `Unmaskr: ${v.host} ${danger ? 'looks like a fake of' : 'may imitate'} ${v.brand ? v.brand.name : 'a brand'} (risk ${v.score}/100)` : `Unmaskr: ${v.host}. ${v.signals[0].detail}`)
     flagged++
   }
   return flagged
@@ -657,7 +657,7 @@ async function run() {
     const b = v.brand
     if (b && learned(b)) topBar('Check this address', `${v.host} looks like ${b.domain}, a site you visit often. Make sure it is the one you meant.`)
     else if (b) topBar(`This may not be ${b.name}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
-    else topBar('Be careful on this site', 'Something about its address is suspicious. Don’t enter a password or card here.')
+    else topBar('Be careful on this site', `${v.homoglyphs.length ? 'Something about its address is suspicious.' : v.signals[0].detail} Don’t enter a password or card here.`)
   }
 
   // The rest reads the page itself. A page that never finishes loading is read anyway.

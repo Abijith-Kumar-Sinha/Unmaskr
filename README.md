@@ -42,13 +42,31 @@ Delivered as a browser extension that stays quiet on ordinary sites, moves the t
 
 ---
 
-## Results (v0.7, from `scripts/eval/bench.ts` — method and caveats in [`EVALUATION.md`](EVALUATION.md) §0)
+## Results (method and caveats in [`EVALUATION.md`](EVALUATION.md) §0)
+
+**Fresh phishing** (`scripts/eval/fresh.ts`), judged by the address alone:
+
+| Phishing sites first reported 29 Oct – 28 Dec 2026 | v0.8.1 | v0.8.0 |
+|---|---|---|
+| OpenPhish, all (22,234 hosts) | **57.7 %** | 6.6 % |
+| – names a brand on the list | 89.1 % (1,384 of 1,554) | 85.3 % (983 of 1,152) |
+| – random names on `pages.dev` and other pages there (12,092) | 92.8 % | 2.2 % |
+| – everything else | **3.5 %** (300 of 8,675) | 3.4 % |
+| PhishTank, all (2,813 hosts) | **24.8 %** | 14.8 % |
+
+v0.8.1 was tuned on these very sites, so its column is a best case until it is scored on later
+ones. The jump comes from one wave of scams on one free host (`pages.dev`), which could end or
+change its names. A phishing site that names no brand and sits elsewhere is still nearly always
+missed: run Unmaskr beside Chrome's own protection, not instead of it.
+
+**Lookalikes and false warnings** (v0.7, `scripts/eval/bench.ts`). Its "older phishing" is a public
+list of which most entries turned out to be over a year old:
 
 | Held-out test half | v0.7 rules | v0.6 rules | v0.7 ML mode | Chrome's rule* |
 |---|---|---|---|---|
-| Live phishing that names a protected brand (4,518 hosts) | **93.6 %** | 93.6 % | 72.4 % | 17.2 % |
+| Older phishing that names a protected brand (4,518 hosts) | **93.6 %** | 93.6 % | 72.4 % | 17.2 % |
 | Registered lookalikes (2,265) | 81.6 % | 81.4 % | 94.0 % | 67.2 % |
-| All live phishing, any kind (62,938 hosts) | **9.7 %** | 9.4 % | 7.4 % | 1.7 % |
+| Older phishing, any kind (62,938 hosts) | **9.7 %** | 9.4 % | 7.4 % | 1.7 % |
 | False warnings, 180,000 ordinary sites | **0.093 %** (168) | 0.103 % (185) | 0.251 % | 0.024 % |
 | False warnings, 103,933 newly popular sites | 0.105 % (109) | 0.104 % (108) | 0.244 % | 0.036 % |
 | False warnings, full host names people look up | **0.226 %** (141) | 0.242 % (151) | 0.301 % | 0.334 % |
@@ -58,8 +76,8 @@ Delivered as a browser extension that stays quiet on ordinary sites, moves the t
 
 **How to read it.** v0.7 changed the address rules a little: slightly fewer false warnings, slightly
 more fakes caught, on data no rule was tuned on. Most of its work is on the page and in the popup,
-which this table does not measure. "All live phishing" is low by design: most phishing hosts imitate
-no brand in their address, and Unmaskr judges the address.
+which this table does not measure. "Any kind" is low because most phishing hosts imitate no brand
+in their address, and Unmaskr judges the address.
 Real pages: 125 of 177 sites loaded (Tranco top 150 + Indian sites), no bar and no red page; two
 amber labels on Yahoo's own feedback link, since fixed.
 
@@ -147,7 +165,7 @@ unmaskr/
 
 - **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage` (local and session), `chrome.runtime`.
 - **Web platform APIs:** `String.prototype.normalize('NFKD')`, `URL`, `MutationObserver`, Shadow DOM (`attachShadow`).
-- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 169 protected brands with their official domains.
+- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 174 protected brands with their official domains.
 
 **Build commands**
 ```bash
@@ -162,7 +180,7 @@ python scripts/e2e.py    # browser test on the dev build (needs playwright)
 
 ## 7. Known Bugs / Limitations
 
-- **Finite brand list** — 169 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
+- **Finite brand list** — 174 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
 - **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, reviews and our own checks of v0.5 and v0.6 another 21, and two review rounds of v0.7 17 more (all fixed; fuzzer bypass 9.3 % on the 169-brand set, mostly one-letter typos of short or word-like names, 0 % for the structural tricks); it also lists the accepted residual risks.
 - **The warning can be passed** — "Open it anyway" lets a determined user proceed (by design), in that tab and on that site only.

@@ -192,7 +192,7 @@ function Popup() {
           <>
             <h2>Recently blocked</h2>
             <ul className="recent">
-              {recent.map((t, i) => <li key={i}><span>{t.host}</span><span className="muted">fake {t.brand}</span></li>)}
+              {recent.map((t, i) => <li key={i}><span>{t.host}</span><span className="muted">{t.brand === 'a brand' ? 'risky address' : `fake ${t.brand}`}</span></li>)}
             </ul>
           </>
         )}

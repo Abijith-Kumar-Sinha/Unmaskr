@@ -1,6 +1,6 @@
 import { skeleton } from './confusables'
 import { ABLATE } from './ablation'
-import { isPopular } from './popular'
+import { isPopular, isWord } from './popular'
 import { weightedEditDistance, editDistanceOnly, similarity, type EditOp } from './editDistance'
 import { findPatterns } from './horspool'
 import { decodeHost } from './punycode'
@@ -256,6 +256,16 @@ export function oauthRedirectTarget(href: string, depth = 0): string | null {
     }
   }
   return null
+}
+
+// kervzani-zulkari-velmuko.pages.dev: a kit's machine-made name, three or more parts and none a
+// word. Only on pages.dev, where the owner types the name and where, in late 2026, over half of
+// newly reported phishing sat. Elsewhere such names are ordinary (servers, Netlify's own defaults).
+// ponytail: tuned to one wave of scams, blind to names made of real words. Re-measure or drop it.
+const madeUp = (sld: string, suffix: string) => {
+  if (suffix !== 'pages.dev') return false
+  const parts = sld.split('-').filter(Boolean)
+  return parts.length >= 3 && !parts.slice(0, 5).some(isWord) // five: a word search takes most of a millisecond
 }
 
 // Ablation hook: with ABLATE.noSkeleton the engine compares raw labels.
@@ -729,6 +739,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     }
   }
 
+  const random = !impersonated && !borrowed && !homoglyphUsed && !wellKnown && madeUp(sld, tld)
+  if (random) add('Random name on free hosting', 'This page has a random-looking name on a free host, which scammers use a lot.', 0.3)
+
   // Homoglyphs present but no brand pinned yet → attach the nearest if close.
   if (homoglyphUsed && !impersonated && nearest && bestSim >= 0.7) impersonated = nearest
 
@@ -744,7 +757,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   // homoglyph disguise). A secondary signal on its own — e.g. just a throwaway
   // TLD with no brand resemblance — must not raise a warning, otherwise
   // legitimate sites on .live/.site/.link domains flood the false-positive rate.
-  const impersonationSignal = impersonated !== null || homoglyphUsed
+  const impersonationSignal = impersonated !== null || homoglyphUsed || random
   let score = Math.round(Math.min(1, risk) * 100)
   let level: Level = score >= 65 ? 'dangerous' : score >= 30 ? 'suspicious' : 'safe'
   if (homoglyphUsed && impersonated) { level = 'dangerous'; score = Math.max(score, 80) }

@@ -109,7 +109,7 @@ export function blockWords(v: Verdict | null, segs: Seg[], o: { secrets?: boolea
   if (o.hiding && v?.level !== 'dangerous') {
     return { title: 'This page tried to hide our warning', real, note: ['An honest page has no reason to do that. Don’t type a password, OTP or card number into it.'] as Kids }
   }
-  const title = learned(v?.brand ?? null) ? 'Check this address' : !real ? 'This site is not what it seems' : `This ${v!.level === 'dangerous' ? 'is not' : 'may not be'} the real ${real.name}`
+  const title = learned(v?.brand ?? null) ? 'Check this address' : !real ? (v?.level === 'suspicious' && !v.homoglyphs.length ? 'Be careful with this page' : 'This site is not what it seems') : `This ${v!.level === 'dangerous' ? 'is not' : 'may not be'} the real ${real.name}`
   const note: Kids = o.secrets ? [el('strong', '', 'It is asking for your password or OTP right now.'), ' '] : []
   note.push(`${v ? reason(v, segs) : ''} Anything you type here, such as a password, OTP or card number, could be stolen.`.trim())
   return { title, real, note }

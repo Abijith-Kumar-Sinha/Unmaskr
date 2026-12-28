@@ -55,7 +55,7 @@ Warns you when a website only pretends to be your bank, a shop or another site y
 > whose text shows one address but go to another. Got a suspicious SMS or WhatsApp
 > message? Paste all of it into the popup for a plain answer. If you already typed
 > something on a fake site, one page tells you what to do now (in India: call 1930).
-> 169 brands are protected out of the box (Indian banks, UPI apps and
+> 174 brands are protected out of the box (Indian banks, UPI apps and
 > government portals plus global tech, social, shopping, banking and crypto brands).
 >
 > **Private by design.** Everything runs on your device. Unmaskr makes **no
@@ -78,9 +78,10 @@ Warns you when a website only pretends to be your bank, a shop or another site y
 ```
 Unmaskr has a single purpose: to detect and warn the user when the domain of the
 page they are viewing (or a link on that page) is a look-alike imitation of a trusted
-brand, including Unicode homoglyph disguises, or is a fake login page imitating such a
-brand. All detection is local analysis of addresses and simple page signals; the
-extension performs no other function.
+brand, including Unicode homoglyph disguises, is a machine-made name of the kind phishing
+kits use on free hosting, or is a fake login page imitating such a brand. All detection
+is local analysis of addresses and simple page signals; the extension performs no other
+function.
 ```
 
 ---

@@ -21,16 +21,32 @@ function index(): Uint32Array {
   return starts
 }
 
+/** Where the first line that sorts at or after `key` starts. */
+function from(key: string): number {
+  const st = index()
+  let lo = 0, hi = st.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (list.slice(st[mid], st[mid + 1] - 1) < key) lo = mid + 1
+    else hi = mid
+  }
+  return st[lo]
+}
+
+/** Is this a word people use in site names? Five letters or more: found anywhere in the list
+ *  ('annual' in annualcreditreport.com). Four: at the start of a name (page.link, pure-gym.de).
+ *  Three: only as word.com, or any scrap would count. Before the list has loaded, everything
+ *  counts as a word. */
+export function isWord(w: string): boolean {
+  if (!/^[a-z]{3,}$/.test(w)) return false
+  if (!list) return true
+  if (w.length > 4) return list.includes(w)
+  if (w.length === 3) return isPopular(w + '.com')
+  return [w + '-', w + '.'].some((p) => list.startsWith(p, from(p)))
+}
+
 export function isPopular(domain: string): boolean {
   if (!domain) return false
-  const st = index(), s = list
-  let lo = 0, hi = st.length - 2
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1
-    const line = s.slice(st[mid], st[mid + 1] - 1)
-    if (line === domain) return true
-    if (line < domain) lo = mid + 1
-    else hi = mid - 1
-  }
-  return false
+  const at = from(domain)
+  return list.startsWith(domain, at) && (at + domain.length === list.length || list.charCodeAt(at + domain.length) === 10)
 }

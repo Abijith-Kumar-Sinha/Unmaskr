@@ -1,5 +1,7 @@
 import { analyze, officialBrandOf, oauthRedirectTarget, parseHost } from '../src/algorithms/scoring'
 import { predictML } from '../src/algorithms/mlScore'
+import { isWord, setPopularList } from '../src/algorithms/popular'
+import { POPULAR_SORTED } from '../src/data/popular'
 import { segments } from '../src/ext/unmask'
 
 const cases = [
@@ -55,6 +57,25 @@ expect('paypal.cоm', 'dangerous', 'RT-04 homoglyph in TLD')
 expect('hdfcbank-netbanking.com', 'flag', 'RT-05 bank combosquat')
 expect('paytm-upi.com', 'flag', 'RT-05 payments combosquat')
 for (const d of ['københavn.dk', 'straße.de', 'łódź.pl']) expect(d, 'safe', 'RT-07 legit IDN')
+// Machine-made names on pages.dev (v0.8.1): three or more parts, none of them a word.
+for (const d of ['kervzani-zulkari-velmuko.pages.dev', 'qjern-8q4-1zst-binbz-09122026-aa.pages.dev']) {
+  const v = analyze(d)
+  if (v.level !== 'suspicious' || v.brand) throw new Error('made-up pages.dev name: ' + d + ' -> ' + v.level)
+}
+expect('kervzani-zulkari-velmuko.pages.dev', 'safe', 'made-up name can be marked safe', [], new Set(['kervzani-zulkari-velmuko.pages.dev']))
+for (const d of ['green-energy-blog.pages.dev', 'my-project.pages.dev', 'kervzani.pages.dev', 'a1b2c3d4.my-project.pages.dev', 'pages.dev',
+  'distracted-hugle-7e7d06.netlify.app', 'kervzani-zulkari-velmuko.com', 'cfour-hi-gitstars.vercel.app']) expect(d, 'safe', 'only made-up names, only on pages.dev')
+if (!isWord('green') || isWord('kervzani') || isWord('8q4')) throw new Error('isWord')
+setPopularList('') // the list has not loaded yet: no warning rather than a wrong one
+expect('kervzani-zulkari-velmuko.pages.dev', 'safe', 'no list, no made-up verdict')
+setPopularList(POPULAR_SORTED)
+
+// Parcel and second-hand-shop fakes (v0.8.1), and the companies' own addresses.
+for (const d of ['mydpd.bkfqa.help', 'mydpd.sknqx.cc', 'aramex.qg-track-au.com', 'aramex.track-qw.com', 'couriersplease.addliih.com', 'vinted.821382.shop',
+  'vinted-order453.com', 'vinted.order-sellerform.com', 'allegrolokalnie.aukcja-71457432.cfd', 'allegrolokalnie.ukupteraz.shop']) expect(d, 'flag', 'v0.8.1 brands')
+for (const d of ['dpd.com', 'dpd.de', 'dpd.co.uk', 'dpd.com.pl', 'mydpd.at', 'dpdlocal.co.uk', 'dpdhl.com', 'dpdk.org', 'dpdns.org', 'connectedpdf.com', 'aramex.com', 'aramex.com.au',
+  'aramexconnect.com.au', 'couriersplease.com.au', 'vinted.fr', 'vinted.co.uk', 'vintedgo.com', 'vintedpay.com', 'allegrolokalnie.pl', 'allegro.pl', 'minted.com', 'vintage.com']) expect(d, 'safe', 'v0.8.1 genuine')
+
 expect('pаypal.com', 'dangerous', 'RT-08 allowlist must not clear a homoglyph', [], new Set(['pаypal.com']))
 const poisoned = [{ name: 'x', core: 'hdfcbank-netbanking', domain: 'hdfcbank-netbanking.com', category: 'Your site' }]
 expect('hdfcbank-netbanking.com', 'flag', 'RT-09 learned site must not become official', poisoned)

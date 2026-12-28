@@ -7,13 +7,15 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-28, v0.8):** 169 brands. On held-out data the rules catch 93.6 % of live
-phishing that names a protected brand, with 0.093 % false warnings on 180,000 ordinary sites (v0.6:
-0.103 %). A clear fake is moved to the extension's own warning page; the popup reads a whole pasted
+**Current state (2026-12-28, v0.8.1):** 174 brands. Of phishing sites first reported in the last 60
+days, the address check catches 57.7 % (OpenPhish; v0.8.0: 6.6 %) and 24.8 % (PhishTank; 14.8 %), most of
+the gain from one wave on `pages.dev`. False warnings on 180,000 ordinary sites: 0.093 % (v0.7). A clear fake is moved to the extension's own warning page; the popup reads a whole pasted
 message; a help page says what to do after typing something, by country. `scripts/e2e.py` tests the real
 extension in a browser. The IEEE paper describes v0.4.
 
-**Next:** Chrome Web Store (icon, screenshots and package are ready; needs a developer account);
+**Next:** a stronger sign-in page check, measured on saved copies of phishing pages (sites that name no
+brand in the address are still missed: 3.5 % caught); score v0.8.1 on sites reported after 28 December;
+Chrome Web Store (icon, screenshots and package are ready; needs a developer account);
 Hindi and Kannada wording, checked by a native speaker; one-letter typos of short names
 (`hsbc`); Indic-script spoofing; a user study of the explanations.
 

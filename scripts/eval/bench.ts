@@ -3,8 +3,9 @@
 //   node <tsx> scripts/eval/bench.ts dev  [--dump DIR]   tune on this; misses may be read
 //   node <tsx> scripts/eval/bench.ts test                run only when the rules are frozen
 //
-// Positives: dnstwist registered lookalikes, split BY BRAND, and live phishing domains
-//            (Phishing.Database, MIT; hosts split by registrable domain).
+// Positives: dnstwist registered lookalikes, split BY BRAND, and phishing domains
+//            (Phishing.Database, MIT; hosts split by registrable domain). Mostly over a year
+//            old: for new sites use fresh.ts.
 // Negatives: Tranco ranks 100,001-1M (below the popularity gate). Slices of i % 5:
 //            0 and 2 were used by earlier versions, 1 is dev, 3 was the first v0.5 exam (its
 //            false-alarm result led to one more round of changes), 4 is the final exam.
@@ -54,7 +55,7 @@ const neg = all.slice(100000).filter((_, i) => (half === 'dev' ? i % 5 === 1 : i
 // sub-domains and free hosting, which bare Tranco domains never do.
 const phish = new Set(lines('raw/phishdb/active.txt'))
 const hosts = lines('raw/umbrella.txt').filter((h, i) => i % 16 === (half === 'dev' ? 0 : 2) && h.includes('.') && !phish.has(h))
-const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 2) : [] // v0.5 used 1, v0.7 used 2; 0 is left
+const fresh = half === 'test' ? lines('raw/tranco-dec-new.txt').filter((_, i) => i % 3 === 0) : [] // v0.5 used 1, v0.7 used 2, v0.8.1 used 0: none left, the next exam needs a newer list
 const twist: { d: string; fam: string }[] = []
 const seen = new Set<string>()
 for (const l of lines('dnstwist44/all.csv')) {
