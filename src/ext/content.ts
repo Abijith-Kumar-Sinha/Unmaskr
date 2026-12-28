@@ -96,7 +96,7 @@ const pinned = new Map<string, () => void>()
 const roots = new Map<HTMLElement, ShadowRoot>()
 addEventListener('click', (e) => {
   // An open dialog makes everything outside it deaf, our bar on top of it included.
-  const deaf = e.target instanceof Element && !!closest.call(e.target, 'dialog:modal')
+  const deaf = (e.target as Node).nodeType === 1 && !!closest.call(e.target as Element, 'dialog:modal')
   const sh = e.isTrusted && (roots.get(e.target as HTMLElement) ?? (deaf && [...roots.values()][0]))
   if (!sh) return
   const inside = (r: DOMRect) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom
@@ -174,7 +174,7 @@ function pin(id: string, host: HTMLElement, box: string, onFight?: () => void) {
   // (A FAQ answer that unfolds has an 'open' too, but stays where it is.)
   const opened = new MutationObserver((ms) => { if (ms.some((m) => m.target.nodeName !== 'DETAILS' && (m.target as Element).hasAttribute('open'))) opening() })
   opened.observe(document, { subtree: true, attributes: true, attributeFilter: ['open'] })
-  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if (e.target instanceof Element && hasAttribute.call(e.target, 'popover') && (e as ToggleEvent).newState === 'open') opening() }
+  const toggled = (e: Event) => { if (e.target === host) { if (live && !isOpen()) put() } else if ((e.target as Node).nodeType === 1 && hasAttribute.call(e.target as Element, 'popover') && (e as ToggleEvent).newState === 'open') opening() }
   addEventListener('toggle', toggled, true)
   host.addEventListener('toggle', toggled)
   const look = () => later(500, () => {
@@ -333,13 +333,27 @@ function askingForSecrets(root: ParentNode = document): boolean {
   }
   return false
 }
+let watcher: MutationObserver | null = null // what is added in there later counts too
+let lookedInside = false
 /** The same, inside web components (closed ones too: extensions may look) and frames of the
- *  same site. It visits every element, so it runs only where the answer matters. */
-function hidingSecrets(root: ParentNode = document, deep = 0): boolean {
-  if (deep > 5) return false
-  for (const e of root.querySelectorAll('*')) {
-    const inner = e instanceof HTMLIFrameElement ? e.contentDocument : e instanceof HTMLElement ? chrome.dom.openOrClosedShadowRoot(e) : null
-    if (inner && (askingForSecrets(inner) || hidingSecrets(inner, deep + 1))) return true
+ *  same site, however deep. It visits every element, so it runs only where the answer matters. */
+function hidingSecrets(): boolean {
+  lookedInside = true
+  const rooms: ParentNode[] = [document]
+  for (const room of rooms) { // grows as we go
+    for (const e of room.querySelectorAll('*')) {
+      // By name, not instanceof: an element of another frame has that frame's own classes.
+      let inner: Document | ShadowRoot | null = null
+      try {
+        inner = /^i?frame$/.test(e.localName) ? (e as HTMLIFrameElement).contentDocument : chrome.dom.openOrClosedShadowRoot(e as HTMLElement)
+      } catch {
+        /* a drawing's element, say: nothing inside */
+      }
+      if (!inner) continue
+      if (askingForSecrets(inner)) return true
+      watcher?.observe(inner, { childList: true, subtree: true })
+      rooms.push(inner)
+    }
   }
   return false
 }
@@ -511,7 +525,7 @@ function flagLink(a: HTMLAnchorElement, danger: boolean, label: string, title: s
   ensureLinkStyle()
   flags.set(a, flag)
   let at: Element = a // a label can't show inside a drawing: put it after the whole of it
-  while (at instanceof SVGElement && at.ownerSVGElement) at = at.ownerSVGElement
+  for (let up; (up = (at as SVGElement).ownerSVGElement); ) at = up
   at.after(flag)
 }
 
@@ -536,7 +550,7 @@ const hrefOf = (a: HTMLAnchorElement): string => {
   const h = a.href as string | SVGAnimatedString
   if (typeof h === 'string') return h
   try {
-    return new URL(h.baseVal, document.baseURI).href
+    return new URL(h.animVal, document.baseURI).href // the address in force, if the page animates it
   } catch {
     return ''
   }
@@ -726,7 +740,8 @@ async function run() {
     // New nodes, a hidden dialog/window being revealed, or a link given a new address. (Not
     // every style change: animated pages would keep us busy.) `document`, because a page can
     // replace its <html>.
-    new MutationObserver(rescan).observe(document, {
+    watcher = new MutationObserver(rescan)
+    watcher.observe(document, {
       childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'href'],
     })
     // Fake sign-in windows usually appear right after the victim clicks "Sign in with…",
@@ -734,6 +749,10 @@ async function run() {
     // shown — so look again after both.
     window.addEventListener('click', rescan, true)
     window.addEventListener('focusin', rescan, true)
+    // A frame has (re)loaded, or the cursor has gone into one.
+    window.addEventListener('load', (e) => { if (/^i?frame$/.test((e.target as Element).localName ?? '')) rescan() }, true)
+    window.addEventListener('blur', rescan)
+    if (lookedInside) rescan() // now that later additions can be watched
     observing = true
   }
 }

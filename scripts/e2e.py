@@ -39,6 +39,11 @@ PAGES = {
     "/faq": '<!doctype html><title>Help</title>' + '<details><summary>Q</summary>A</details>' * 12,
     "/frame-login": '<!doctype html><title>PayPal: log in</title><iframe src="/school-login"></iframe>',
     "/shadow-login": '<!doctype html><title>PayPal: log in</title><div id="h"></div><script>h.attachShadow({mode: "closed"}).innerHTML = "<input type=password>"</script>',
+    "/nested-login": '<!doctype html><title>PayPal: log in</title><iframe src="/frame-login"></iframe>',               # a frame in a frame
+    "/framed-shadow": '<!doctype html><title>PayPal: log in</title><iframe src="/shadow-login"></iframe>',              # a component in a frame
+    "/deep-login": '<!doctype html><title>PayPal: log in</title><div id="h"></div><script>let e = h; for (let i = 0; i < 40; i++) { const s = e.attachShadow({mode: "closed"}); e = document.createElement("div"); s.append(e) } e.innerHTML = "<input type=password>"</script>',
+    "/late-login": '<!doctype html><title>PayPal: log in</title><iframe src="/late-part"></iframe>',
+    "/late-part": '<!doctype html><body><script>setTimeout(() => document.body.innerHTML = "<input type=password>", 2500)</script>',
     "/form-window": '<!doctype html><title>Shop</title><div style="position:fixed;top:60px;width:400px;height:300px"><div>accounts.google.com</div><form><input type="hidden" name="parentElement"><iframe src="/frame"></iframe></form></div>',
     "hog.example": """<!doctype html><script>const r = () => Array.from({length: 5}, () => 'bcdfghjklmnpqrstvwxz'[Math.random() * 20 | 0]).join('')
 const add = () => document.body.replaceChildren(...Array.from({length: 3000}, () => Object.assign(document.createElement('a'), {textContent: 'x ', href: 'http://' + Array.from({length: 40}, r).join('-') + '.pages.dev/'})))
@@ -64,6 +69,10 @@ CASES = {
     "http://green-energy-blog.pages.dev/school-login": None,
     "http://random-shop-page.com/frame-login": "bar",      # RT-67: the password box in a frame…
     "http://random-shop-page.com/shadow-login": "bar",     # …or in a closed web component
+    "http://random-shop-page.com/nested-login": "bar",
+    "http://random-shop-page.com/framed-shadow": "bar",
+    "http://random-shop-page.com/deep-login": "bar",
+    "http://random-shop-page.com/late-login": "bar",       # added to the frame later
     "http://google.sn.cn/shadow-login": "block",
     "http://random-shop-page.com/form-window": "bar",      # RT-66: a form that hides its own parent
     "http://random-shop-page.com/school-login": None,
