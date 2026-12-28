@@ -740,7 +740,7 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
   }
 
   const random = !impersonated && !borrowed && !homoglyphUsed && !wellKnown && madeUp(sld, tld)
-  if (random) add('Random name on free hosting', 'This page has a random-looking name on a free host, which scammers use a lot.', 0.3)
+  if (random) add('Random name on free hosting', 'This page has a random-looking name on a free website service. Scammers do that a lot.', 0.3)
 
   // Homoglyphs present but no brand pinned yet → attach the nearest if close.
   if (homoglyphUsed && !impersonated && nearest && bestSim >= 0.7) impersonated = nearest

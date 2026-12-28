@@ -16,6 +16,7 @@ A = lambda href, text='link': f'<p><a href="{href}">{text}</a></p>'
 # (link, does it get a badge?)
 BADGES = [
     (A("http://g00gle-login.xyz"), True), (A("http://netflix-billing.vercel.app"), True), (A("http://wikipedia.org"), False),
+    (A("http://kervzani-zulkari-velmuko.pages.dev"), True), (A("http://green-energy-blog.pages.dev"), False),   # a made-up name
     (A("http://my-portfolio.vercel.app"), False), (A("http://icicibank.onelink.me/x?pid=1"), False),
     (A("http://icicibank.onelink.me/x?af_r=http%3A%2F%2Fsecure-paypal.xyz%2F"), True),
     (A("http://paypal.onelink.me/x?af_r=https%3A%2F%2Fwikipedia.org%2F"), True),
@@ -50,6 +51,9 @@ CASES = {
     "http://outlook-login.com/": "bar",
     "http://random-shop-page.com/paypal-login": "bar",     # a brand's login on a stranger's site
     "http://random-shop-page.com/secret-login": "bar",     # RT-54: a password box in disguise
+    "http://kervzani-zulkari-velmuko.pages.dev/": "bar",   # a made-up name on pages.dev
+    "http://kervzani-zulkari-velmuko.pages.dev/school-login": "block",   # …that asks for a password
+    "http://green-energy-blog.pages.dev/school-login": None,
     "http://random-shop-page.com/school-login": None,
     "http://mail.some-company.com/mail-login": None,
     "http://netbanking.hdfc.bank.in/hdfc-login": None,
@@ -159,6 +163,7 @@ def main():
         pop.get_by_text("Mark it as safe").click(); say(until(lambda: page.url == "http://secure-paypal.xyz/pop"), "…'Mark it as safe' there opens the site ->", page.url); pop.close()
         sw.evaluate("() => chrome.storage.local.remove('pg_allow')")
         pop, got = over("http://random-shop-page.com/paypal-login", seen); say(got == "Be careful on this page", "popup over a yellow-bar page ->", got); pop.close()
+        pop, got = over("http://kervzani-zulkari-velmuko.pages.dev/", seen); say(got == "Be careful with this address", "popup over a made-up name ->", got); pop.close()
         # Refreshing the warning page: the popup still knows it
         open_("http://secure-paypal.xyz/f5"); until(stopped); page.reload(); page.wait_for_timeout(800)
         with ctx.expect_page() as got: sw.evaluate("() => { chrome.tabs.create({url: 'popup.html', active: false}) }")

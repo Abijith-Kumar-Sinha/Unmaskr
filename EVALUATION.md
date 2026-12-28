@@ -37,7 +37,18 @@ Each column counts the brands that version knows. Address only: the page checks 
 
 **False warnings.** The new rule flags 1 of 188 genuine `pages.dev` sites it was tuned on, and 1 of
 124 collected afterwards (home pages of public GitHub projects). The new brands added none on 60,000
-ordinary sites and 2 on 62,472 host names, both on `.cfd`. All tuning-half data.
+ordinary sites and 2 on 62,472 host names, both on `.cfd`.
+
+**The held-out half, once, after the last rule change** (`bench.ts test`; v0.8.0 on the same sets):
+
+| | v0.8.1 | v0.8.0 |
+|---|---|---|
+| False warnings, 180,000 ordinary sites | 0.093 % (168) | 0.093 % (168) |
+| False warnings, full host names people look up | 0.226 % (141) | 0.226 % (141) |
+| False warnings, 103,933 newly popular sites (never used before) | 0.108 % (112) | 0.108 % (112) |
+| False blocks, 180,000 ordinary sites | 4 | 4 |
+| Registered lookalikes (2,265) | 81.6 % | 81.6 % |
+| Older phishing that names a protected brand (4,583 hosts, new brands included) | 93.7 % | 92.7 % |
 
 **Limits.**
 - v0.8.1 was tuned on these sites. Only hosts first reported from 29 December 2026 are a fair exam.

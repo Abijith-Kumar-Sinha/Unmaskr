@@ -294,7 +294,7 @@ the tab when the page before was slow to load.
 
 **Fuzzer** on the 169-brand set (6,069 attacks): **9.3 %** bypass (v0.6 on 165 brands: 8.6 %);
 benign controls 0 / 489. The rise comes from the four new mail names, which need a second clue. The
-structural attacks stay at 0 %.
+structural attacks stay at 0 %. v0.8.1, 174 brands (6,252 attacks): **9.4 %**, benign 0 / 505.
 
 **Not covered:** the planned third attack round against the finished warning page did not run to the
 end. What stands behind that page is the browser test and the two rounds above.
