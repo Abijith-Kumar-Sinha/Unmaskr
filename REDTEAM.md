@@ -311,7 +311,7 @@ the checker with addresses and messages built to be slow. By the author's own to
 |---|---|---|
 | RT-65 | **Serious.** One tab full of long `pages.dev` links kept the shared checker busy: the warning about a fake in another tab came 7 to 19 s late (normally 0.1 s). The new rule of v0.8.1 made each such link slower. | Tabs take turns of a few milliseconds. With five hostile tabs a fake is stopped in about 0.1 s. |
 | RT-66 | A form with a field named `parentElement` hid a fake sign-in window from the check. | Forms are asked through the browser's own functions, which a page cannot rename. |
-| RT-67 | A password box in a web component, or in a frame of the same site, was not seen: no "This may not be PayPal" bar, and a suspicious site was not stopped. | Both are searched: closed components, frames in frames, any depth, and boxes added later. (The first fix stopped at five layers and missed components inside frames; an automated review of the commit found that.) |
+| RT-67 | A password box in a web component, or in a frame of the same site, was not seen: no "This may not be PayPal" bar, and a suspicious site was not stopped. | Both are searched: closed components, frames in frames, `<object>` and `<embed>`, any depth, and boxes added or uncovered later. (Two automated reviews of the commits found gaps in the first versions of this fix.) |
 | RT-68 | Links inside a drawing (SVG) or a picture map got no label. | Checked like other links. |
 
 **Held up:** no remote code, `eval` or HTML built from text; no network request; nothing a website can open
@@ -319,11 +319,11 @@ or message; only the `storage` permission; clobbered `document` functions, a pag
 strict style policy; no address or message took over 30 ms; no known holes in React, the only library shipped.
 Build tools with known holes were updated (they never ship).
 
-**Real pages:** 53 of 72 loaded, no warning. **Browser test:** 67 of 67.
+**Real pages:** 61 of 87 loaded, no warning. **Browser test:** 70 of 70.
 
-**Still open, accepted:** a page can delete our small link labels (the fake itself is still stopped when it
-opens). A password box in a frame from *another* site is not seen (R-3), nor one that a page inside a
-frame uncovers by style alone after the cursor is already there. Someone who has already broken
+**Still open, accepted:** a page can delete our small link labels, or change a link's address after we
+read it (the fake itself is still stopped when it opens). A password box in a frame from *another* site is not seen (R-3), nor one that is
+uncovered by style alone until someone clicks or types near it. Someone who has already broken
 Chrome's own page sandbox could read or change the extension's settings.
 
 ---

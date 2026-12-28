@@ -60,8 +60,8 @@ function Popup() {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
         if (tab?.url) {
           const u = new URL(tab.url)
+          setWarned((await chrome.action.getBadgeText({ tabId: tab.id })) === '!') // first, or 'Nothing suspicious' could show for a moment
           if (u.protocol === 'http:' || u.protocol === 'https:') setTabHost(u.hostname)
-          setWarned((await chrome.action.getBadgeText({ tabId: tab.id })) === '!')
         } else if (tab?.id) {
           // Chrome doesn't tell us the address of our own warning page: ask what it stopped.
           const last = (await chrome.storage.session.get('tab:' + tab.id))['tab:' + tab.id] as { host: string; at: string } | undefined

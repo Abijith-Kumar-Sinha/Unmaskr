@@ -42,6 +42,10 @@ PAGES = {
     "/nested-login": '<!doctype html><title>PayPal: log in</title><iframe src="/frame-login"></iframe>',               # a frame in a frame
     "/framed-shadow": '<!doctype html><title>PayPal: log in</title><iframe src="/shadow-login"></iframe>',              # a component in a frame
     "/deep-login": '<!doctype html><title>PayPal: log in</title><div id="h"></div><script>let e = h; for (let i = 0; i < 40; i++) { const s = e.attachShadow({mode: "closed"}); e = document.createElement("div"); s.append(e) } e.innerHTML = "<input type=password>"</script>',
+    "/object-login": '<!doctype html><title>PayPal: log in</title><object type="text/html" data="/school-login" width="400" height="200"></object>',
+    "/embed-login": '<!doctype html><title>PayPal: log in</title><embed type="text/html" src="/school-login" width="400" height="200">',
+    "/unhide-login": '<!doctype html><title>PayPal: log in</title><iframe src="/unhide-part"></iframe>',
+    "/unhide-part": '<!doctype html><div id="d" hidden><input type="password"></div><script>setTimeout(() => d.hidden = false, 2000)</script>',
     "/late-login": '<!doctype html><title>PayPal: log in</title><iframe src="/late-part"></iframe>',
     "/late-part": '<!doctype html><body><script>setTimeout(() => document.body.innerHTML = "<input type=password>", 2500)</script>',
     "/form-window": '<!doctype html><title>Shop</title><div style="position:fixed;top:60px;width:400px;height:300px"><div>accounts.google.com</div><form><input type="hidden" name="parentElement"><iframe src="/frame"></iframe></form></div>',
@@ -72,6 +76,9 @@ CASES = {
     "http://random-shop-page.com/nested-login": "bar",
     "http://random-shop-page.com/framed-shadow": "bar",
     "http://random-shop-page.com/deep-login": "bar",
+    "http://random-shop-page.com/object-login": "bar",
+    "http://random-shop-page.com/embed-login": "bar",
+    "http://random-shop-page.com/unhide-login": "bar",
     "http://random-shop-page.com/late-login": "bar",       # added to the frame later
     "http://google.sn.cn/shadow-login": "block",
     "http://random-shop-page.com/form-window": "bar",      # RT-66: a form that hides its own parent
@@ -202,7 +209,7 @@ def main():
         say(not stopped() and bool(seen()), "opening every answer of a FAQ keeps the yellow bar only")
         open_("http://random-shop-page.com/paypal-login"); until(seen)
         # A bar that was closed stays closed when another site is marked as safe
-        page.keyboard.press("Tab"); page.keyboard.press("Tab"); page.keyboard.press("Enter"); page.wait_for_timeout(500); gone = not seen()
+        page.wait_for_timeout(500); page.keyboard.press("Tab"); page.keyboard.press("Tab"); page.keyboard.press("Enter"); page.wait_for_timeout(500); gone = not seen()
         sw.evaluate("() => chrome.storage.local.set({pg_allow: ['some-other-site.com']})"); page.wait_for_timeout(1200)
         say(gone and not seen(), "the bar is first in line for the keyboard, and stays closed", gone, seen()[:60])
         # Nothing a person types is ever sent to the engine
