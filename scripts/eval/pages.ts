@@ -16,7 +16,7 @@ for (const l of files.flatMap((f) => readFileSync(f, 'utf8').split('\n').filter(
   if (p.bad) continue
   const host = new URL(p.url).hostname, v = analyze(host), o = n[p.label], add = (k: string) => { o[k] = (o[k] ?? 0) + 1 }
   const official = !!officialBrandOf(host)
-  const is = onVerifiedRegistry(host) ? null : pretends({ host, title: plain(`${p.title} | ${p.site}`), official, wellKnown: v.signals[0]?.label === 'Well-known site' })
+  const is = onVerifiedRegistry(host) ? null : pretends({ host, registrable: v.registrable, title: plain(`${p.title} | ${p.site}`), official, wellKnown: v.signals[0]?.label === 'Well-known site' })
   const page = is && (is.always || p.secret > 0) ? (is.brand ? is.host : 'free host, password') : null
   add('all'); if (p.secret) add('asks for a password')
   if (v.level !== 'safe') add('address'); else if (page) add('page: ' + page)

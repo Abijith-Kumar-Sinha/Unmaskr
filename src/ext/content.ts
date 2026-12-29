@@ -26,6 +26,7 @@ declare const __PG_DEMO__: boolean
 const cache = new Map<string, unknown>()
 let pageVerdict: Verdict | null = null
 let pageWarned = false
+let stopped = false // left, or let through by the visitor: don't stop it twice
 
 // Timers a page can't cancel: setTimeout ids are shared with the page's own scripts, so
 // a page could clear ours. These are not.
@@ -81,7 +82,7 @@ const openReal = (b: Brand) => { chrome.runtime.sendMessage({ type: 'pg-open', h
 // The page's real host. A blob: page (blob:https://evil.xyz/uuid) has no
 // hostname of its own — its origin carries the site that generated it.
 function pageHost(): string {
-  if (location.hostname) return location.hostname
+  if (location.hostname) return location.hostname.replace(/\.$/, '') // 'x.com.' is x.com
   try {
     return location.protocol === 'blob:' ? new URL(location.origin).hostname : ''
   } catch {
@@ -455,22 +456,23 @@ async function pretence(host: string, official: boolean, v: Verdict | null): Pro
   if (/\P{ASCII}/u.test(title)) title = ((await ask([{ op: 'plain', input: title }]))[0] as string | null) ?? title // look-alike letters
   // (The demo build has a practice page on 127.0.0.1.)
   const as = __PG_DEMO__ && /^(?:localhost|127\.0\.0\.1)$/.test(host) ? 'practice.example' : host
-  if (named?.title !== title) named = { title, is: pretends({ host: as, title, official, wellKnown: v?.signals[0]?.label === 'Well-known site' }) }
+  if (named?.title !== title) named = { title, is: pretends({ host: as, registrable: v?.registrable ?? as, title, official, wellKnown: v?.signals[0]?.label === 'Well-known site' }) }
   return named.is
 }
 
 async function pageChecks() {
-  if (pageWarned || leaving || pinned.has(HOST)) return
+  if (leaving || pinned.has(HOST)) return
   const v = pageVerdict
   const host = pageHost()
   const secrets = askingForSecrets() || ((v?.level === 'suspicious' || location.protocol === 'blob:') && hidingSecrets())
 
   // Suspicious domain + a live password/OTP field → escalate to a block. (Not for a mere likeness
   // to a site you visit: dgvcl.com and mgvcl.com are two real power companies.)
-  if (v && v.level === 'suspicious' && secrets && !(learned(v.brand!) && v.signals.length === 1)) {
-    pageWarned = true
+  if (!stopped && v && v.level === 'suspicious' && secrets && !(learned(v.brand!) && v.signals.length === 1)) {
+    stopped = pageWarned = true
     return void (await block(v, { secrets: true }))
   }
+  if (pageWarned) return // …but a page that has its yellow bar is still stopped if a password box comes later
 
   // OAuth consent phishing: the page is the real Google/Microsoft one, so check
   // where the app will send you and your account access (redirect_uri).
@@ -705,7 +707,7 @@ function teardown() {
   for (const id of [...pinned.keys()]) unpin(id)
   freeScroll()
   forgetLinks()
-  pageWarned = false
+  pageWarned = stopped = false
   leaving = false
 }
 

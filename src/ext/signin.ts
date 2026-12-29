@@ -71,22 +71,33 @@ export function marked(raw: string): Brand | null {
   return null
 }
 
+/** 'Trezor Login - Secure Access to Your Crypto Wallet': a bank or wallet comes first, and it is about getting in. */
+const GET_IN = /\b(?:log ?in|sign ?in|wallet|extension|bridge|suite|start|official|secure|set ?up|support|download|access|recover|verify)\b/i
+export function leads(raw: string): Brand | null {
+  const t = words(raw.slice(0, 500))
+  return GET_IN.test(t) ? NAMES.find(({ n, b }) => /^(?:Crypto|Finance|Bank|Payments)$/.test(b.category) && n.length > 5 && t.startsWith(n))?.b ?? null : null
+}
+
 export interface Pretence { brand: Brand | null; host: 'free' | 'shared' | 'own'; always: boolean }
 /** What a page passes itself off as. `always`: warn at once. Otherwise only if it asks for a
  *  password. `official`: the address is a brand's own, `wellKnown`: a much visited site. */
-export function pretends(p: { host: string; title: string; official: boolean; wellKnown: boolean }): Pretence | null {
+export function pretends(p: { host: string; registrable: string; title: string; official: boolean; wellKnown: boolean }): Pretence | null {
+  const host = p.host.replace(/\.$/, '') // 'docs.google.com.' is the same site
   // Google's address, but anyone can publish a page there and call it 'AT&T Mail'.
-  if (p.host in ANYONE) {
+  if (host in ANYONE) {
     const b = claimsToBe(p.title.replace(/\b(?:Google (?:Slides|Drawings|Docs|Sheets|Forms|Drive|Sites)|Microsoft Forms)\b/g, ' '))
-    return b && !b.name.startsWith(ANYONE[p.host]) ? { brand: b, host: 'shared', always: true } : null
+    return b && !b.name.startsWith(ANYONE[host]) ? { brand: b, host: 'shared', always: true } : null
   }
-  if (p.official || LOCAL.test(p.host)) return null
-  if (FREE.test(p.host) && !p.wellKnown) {
-    const b = claimsToBe(p.title) ?? marked(p.title)
+  if (p.official || LOCAL.test(host)) return null
+  // A much visited page of its own is fine; that the service is much visited (ipfs.io) says nothing.
+  const free = FREE.exec(host)?.[0].replace(/^\./, '')
+  const known = p.wellKnown && p.registrable !== free
+  if (free && !known) {
+    const b = claimsToBe(p.title) ?? marked(p.title) ?? leads(p.title)
     if (b) return { brand: b, host: 'free', always: true }
   }
-  const b = brandInTitle(p.title, p.wellKnown) ?? (p.wellKnown ? null : claimsToBe(p.title))
+  const b = brandInTitle(p.title, known) ?? (known ? null : claimsToBe(p.title))
   // Companies run their own GitHub at github.<their site>, and every one's webmail says Outlook.
-  if (b && b.category !== 'Mail' && !(b.core === 'github' && p.host.startsWith('github.') && p.wellKnown)) return { brand: b, host: 'own', always: false }
-  return FILES.test(p.host) && !p.wellKnown ? { brand: null, host: 'free', always: false } : null
+  if (b && b.category !== 'Mail' && !(b.core === 'github' && host.startsWith('github.') && known)) return { brand: b, host: 'own', always: false }
+  return FILES.test(host) && !known ? { brand: null, host: 'free', always: false } : null
 }

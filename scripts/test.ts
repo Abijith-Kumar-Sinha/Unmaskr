@@ -275,10 +275,11 @@ if (analyze('paypal.com.xyz').level !== 'dangerous' || analyze('hsbc.com.so').le
 console.log('company sites: all OK')
 
 // What a page passes itself off as (v0.9): on a free host the title alone is enough, if it gives no other name.
-const says = (host: string, title: string, o = {}) => { const p = pretends({ host, title, official: false, wellKnown: false, ...o }); return p && `${p.brand?.name ?? '-'} ${p.host}${p.always ? '' : ' if password'}` }
+const says = (host: string, title: string, o = {}) => { const v = analyze(host), p = pretends({ host, registrable: v.registrable, title, official: false, wellKnown: v.signals[0]?.label === 'Well-known site', ...o }); return p && `${p.brand?.name ?? '-'} ${p.host}${p.always ? '' : ' if password'}` }
 for (const [host, title, want] of [
   ['x.webflow.io', 'MetaMask® Login® | Getting started with MetaMask | ', 'MetaMask free'], ['x.gitbook.io', 'Trezor.io/Start® | Starting Up Your Device | Trezor® | ', 'Trezor free'],
   ['x.vercel.app', 'Meta for Business - Page Appeal | ', 'Facebook free'], ['x.github.io', 'Facebook | Your Account Has Been Locked', 'Facebook free'], ['x.weebly.com', 'Home | AT&T | ', 'AT&T free'],
+  ['x.pages.dev', 'Trezor Login - Secure Access to Your Crypto Wallet | ', 'Trezor free'], ['ipfs.io', 'MetaMask Login | ', 'MetaMask free'], ['shop.craftum.io', 'PayPal | Log in', 'PayPal free'], ['docs.google.com.', 'AT&T - Google Slides | ', 'AT&T shared'],
   ['x.weebly.com', 'Outlook Web App | ', 'Outlook free'], ['docs.google.com', 'AT&T - Google Slides | Google Docs', 'AT&T shared'], ['shop.example', 'PayPal: Log in | ', 'PayPal own if password'],
   ['shop.example', 'Meta Business Help Center | ', 'Facebook own if password'], ['files.r2.dev', 'Document | ', '- free if password'],
   // Honest pages that only mention a brand, or are someone's own work
@@ -286,6 +287,6 @@ for (const [host, title, want] of [
   ['docs-xyz.gitbook.io', 'Connect a MetaMask wallet | XYZ Docs', 'MetaMask own if password'], ['docs.google.com', 'Budget 2026 - Google Sheets | Google Docs', null], ['docs.google.com', 'Why we left Netflix - Google Docs | Google Docs', null],
   ['shop.example', 'Microsoft Word - Terms.doc | ', null], ['webmail.college.example', 'Outlook | ', null], ['192.168.1.1', 'PayPal: Log in | ', null],
 ] as [string, string, string | null][]) if (says(host, title) !== want) throw new Error(`pretends(${host}, '${title}') = ${says(host, title)}, expected ${want}`)
-if (says('x.sharepoint.com', 'OneDrive | ')?.includes('free') || says('facebook.github.io', 'Facebook | ', { official: true }) || says('popular.github.io', 'Telegram | ', { wellKnown: true })?.includes('free')) throw new Error('a company at its own address, or a much visited site')
-{ const t = performance.now(); pretends({ host: 'x.webflow.io', title: '®'.repeat(500), official: false, wellKnown: false }); pretends({ host: 'x.webflow.io', title: 'meta '.repeat(100), official: false, wellKnown: false }); if (performance.now() - t > 200) throw new Error('a title built to be slow') }
+if (says('x.sharepoint.com', 'OneDrive | ')?.includes('free') || says('facebook.github.io', 'Facebook | ', { official: true }) || says('popular.github.io', 'Telegram | ', { registrable: 'popular.github.io', wellKnown: true })?.includes('free')) throw new Error('a company at its own address, or a much visited site')
+{ const t = performance.now(); says('x.webflow.io', '®'.repeat(500)); says('x.webflow.io', 'meta '.repeat(100)); if (performance.now() - t > 200) throw new Error('a title built to be slow') }
 console.log('what a page pretends to be: all OK')
