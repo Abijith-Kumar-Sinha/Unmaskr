@@ -50,12 +50,12 @@ Warns you when a website only pretends to be your bank, a shop or another site y
 > **What you see.** Nothing, on ordinary sites. A clear fake is stopped on a full-page
 > warning that shows which part of the address is false, with one button to the real
 > site. A doubtful one gets a yellow bar, and bad links get a small label *before* you
-> click them (red for fakes, amber for doubtful ones). It also spots login pages that
-> name a bank they don't belong to, fake "sign-in windows" drawn inside a page, and links
+> click them (red for fakes, amber for doubtful ones). It also spots pages that
+> pass themselves off as a bank, shop or wallet they don't belong to, fake "sign-in windows" drawn inside a page, and links
 > whose text shows one address but go to another. Got a suspicious SMS or WhatsApp
 > message? Paste all of it into the popup for a plain answer. If you already typed
 > something on a fake site, one page tells you what to do now (in India: call 1930).
-> 174 brands are protected out of the box (Indian banks, UPI apps and
+> 178 brands are protected out of the box (Indian banks, UPI apps and
 > government portals plus global tech, social, shopping, banking and crypto brands).
 >
 > **Private by design.** Everything runs on your device. Unmaskr makes **no

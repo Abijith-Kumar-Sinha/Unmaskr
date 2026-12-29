@@ -59,6 +59,10 @@ ones. The jump comes from one wave of scams on one free host (`pages.dev`), whic
 change its names. A phishing site that names no brand and sits elsewhere is still nearly always
 missed: run Unmaskr beside Chrome's own protection, not instead of it.
 
+**Address and page together** (v0.9.0, `scripts/eval/pages.ts`), on saved pages from September to December 2025 that no rule was
+tuned on: **18.7 %** of 7,531 phishing pages (v0.8.2: 11.8 %) and 1 false warning on 8,655 genuine ones (5). The set also holds
+gambling sites, dead pages and fake shops, which are not Unmaskr's job.
+
 **Lookalikes and false warnings** (v0.7, `scripts/eval/bench.ts`). Its "older phishing" is a public
 list of which most entries turned out to be over a year old:
 
@@ -165,7 +169,7 @@ unmaskr/
 
 - **Chrome Extension APIs:** `chrome.tabs`, `chrome.action` (badge), `chrome.storage` (local and session), `chrome.runtime`.
 - **Web platform APIs:** `String.prototype.normalize('NFKD')`, `URL`, `MutationObserver`, Shadow DOM (`attachShadow`).
-- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 174 protected brands with their official domains.
+- **Reference data (bundled, offline):** the full Unicode UTS #39 confusables table (1,624 folds), the Public Suffix List, the Tranco top-100k list (popularity gate), and 178 protected brands with their official domains.
 
 **Build commands**
 ```bash
@@ -180,7 +184,7 @@ python scripts/e2e.py    # browser test on the dev build (needs playwright)
 
 ## 7. Known Bugs / Limitations
 
-- **Finite brand list** — 174 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
+- **Finite brand list** — 178 protected brands (Indian banks, UPI apps and government portals plus global tech, social, shopping, logistics, banking and crypto brands) are curated, not exhaustive. Three-letter names (Jio, DHL, SBI) and ordinary-word names (Booking, Chase) are hard for any lexical method. (The confusables map and TLD parsing use the full Unicode UTS #39 table and the Public Suffix List respectively.)
 - **Mostly lexical** — the verdict comes from the domain string; the v0.3.0 page checks (login fields, fake windows, link text) are heuristics. No TLS-certificate, domain-age or blocklist lookups (a deliberate trade for privacy: nothing leaves the device).
 - **Security assessment** — see [`REDTEAM.md`](REDTEAM.md): a red-team pass on v0.2.0 found 21 issues (fuzzer bypass 52.6 % → 9.2 %), reviews of v0.4 found 5 more, reviews and our own checks of v0.5 and v0.6 another 21, two review rounds of v0.7 17 more, and a check of v0.8.1 before the store 4 more (all fixed; fuzzer bypass 9.3 % on the 169-brand set, mostly one-letter typos of short or word-like names, 0 % for the structural tricks); it also lists the accepted residual risks.
 - **The warning can be passed** — "Open it anyway" lets a determined user proceed (by design), in that tab and on that site only.

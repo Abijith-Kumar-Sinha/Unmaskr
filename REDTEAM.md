@@ -327,6 +327,11 @@ an `<embed>` inside a web component, nor one that is
 uncovered by style alone until someone clicks or types near it. Someone who has already broken
 Chrome's own page sandbox could read or change the extension's settings.
 
+**v0.9.0 (new sign-in page check).** An automated review of the change found, all fixed: a page that already had its yellow bar
+was no longer stopped when a password box appeared later (RT-69); a much visited service (`ipfs.io`) shielded the pages on it
+(RT-70); `docs.google.com.`, with a dot at the end, was treated as another site (RT-71). Browser test: 78 of 78.
+The check reads titles: a fake with no brand in its title, only in its logo, still passes.
+
 ---
 
 ## 7. Reproduce
