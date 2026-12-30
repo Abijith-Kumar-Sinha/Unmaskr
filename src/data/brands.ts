@@ -91,7 +91,7 @@ export const BRANDS: Brand[] = [
   { name: 'Parivahan (e-Challan)', core: 'parivahan', domain: 'parivahan.gov.in', category: 'Government' },
   { name: 'NPCI', core: 'npci', notIn: ['npcil'], domain: 'npci.org.in', category: 'Payments' },
   { name: 'LIC', core: 'licindia', domain: 'licindia.in', category: 'Insurance', notIn: ['ieindia', 'nlcindia', 'clickindia', 'elicaindia', 'eicindia', 'logindia', 'llcindia', 'lieindia'], altDomains: ['licmf.com', 'lichousing.com'] },
-  { name: 'IndusInd Bank', core: 'indusind', domain: 'indusind.com', category: 'Bank' },
+  { name: 'IndusInd Bank', core: 'indusind', domain: 'indusind.com', category: 'Bank', altDomains: ['indusindinsurance.com'] },
   { name: 'Yes Bank', core: 'yesbank', domain: 'yesbank.in', category: 'Bank', notIn: ['wesbank'] },
   { name: 'IDFC FIRST Bank', core: 'idfcfirstbank', domain: 'idfcfirstbank.com', category: 'Bank', altDomains: ['idfcbank.com', 'idfcfirst.bank.in'] },
   { name: 'Union Bank of India', core: 'unionbankofindia', domain: 'unionbankofindia.bank.in', category: 'Bank', altDomains: ['unionbankofindia.co.in'] },

@@ -34,7 +34,8 @@ only on sites that are neither official nor well known. It can only add a yellow
 | **Genuine, together (13,087)** | **30 (0.23 %)** | 43 (0.33 %) |
 
 Five of the ten small sites were one hosting company's "Parked Domain" page. That and five address slips the exam showed
-(`securityfederalbank.com`, `openair-project.github.io` ...) were fixed afterwards, so the table is a little worse than what ships.
+(`securityfederalbank.com`, `openair-project.github.io` ...) were fixed afterwards, and so were four holes (`REDTEAM.md`, RT-72 to RT-75). The version that ships warns about 23 of the 13,087 and 81.3 % of the 4,898:
+the 47 it no longer flags are empty "Parked Domain" pages marked as phishing. (Those two numbers are not an exam: we had seen the misses by then.)
 
 **Live, with the finished extension** (30 December 2026): 336 honest sites opened in a real browser, 21 big ones, 206 small ones (153 login pages) and 109 student
 projects. No warning on any; a known fake was still stopped at the end. (The small sites and projects come from the exam list above.)

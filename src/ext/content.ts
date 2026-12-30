@@ -37,7 +37,7 @@ const later = (ms: number, f: () => void) => { scheduler.postTask(f, { delay: ms
 // A page can hide what a <form> says about itself behind its own fields (<input
 // name="parentElement">), so anything that may be a form is asked through the prototype (RT-66).
 const parentOf = Object.getOwnPropertyDescriptor(Node.prototype, 'parentElement')!.get as (this: Node) => HTMLElement | null
-const { closest, querySelectorAll } = Element.prototype
+const { closest, querySelectorAll, getAttribute, checkVisibility } = Element.prototype
 const within = (t: EventTarget | null, what: string): boolean => {
   try {
     return !!closest.call(t as Element, what)
@@ -468,18 +468,30 @@ function readPage(host: string): PageFacts {
   const clean = (t: string | null | undefined, n = 300) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
   const all = <T extends Element>(q: string) => [...document.querySelectorAll<T>(q)]
   const attr = (q: string, a: string) => clean(document.querySelector(q)?.getAttribute(a), 200)
+  // Only what a person can see counts, or a fake could hide an honest page inside itself (RT-74).
+  const onScreen = (e: Element | null) => !!e && checkVisibility.call(e, { checkOpacity: true, checkVisibilityCSS: true })
+  const say = (q: string, n: number, len: number, word: (e: Element) => string | null) => {
+    const out: string[] = []
+    for (const e of all(q)) if (out.length < n && onScreen(e)) { const t = clean(word(e), len); if (t) out.push(t) }
+    return out
+  }
   const hosts: PageFacts['hosts'] = {}
   for (const [tag, at] of [['img', 'src'], ['link', 'href'], ['script', 'src'], ['a', 'href'], ['form', 'action']] as const) {
+    const n = new Map<string, number>()
     for (const e of all(`${tag}[${at}]`).slice(0, 400)) {
-      const h = /^(?:https?:)?\/\/([^/:?#]+)/i.exec(e.getAttribute(at)!.trim())?.[1].toLowerCase()
-      if (h && h !== host) (hosts[tag] ??= {})[h] = 1
+      const h = /^(?:https?:)?\/\/([^/:?#]{1,253})(?:[/:?#]|$)/i.exec(getAttribute.call(e, at)!.trim())?.[1].toLowerCase()
+      if (h && h !== host) n.set(h, (n.get(h) ?? 0) + 1)
     }
+    if (n.size) hosts[tag] = Object.fromEntries([...n].sort((a, b) => b[1] - a[1]).slice(0, 8)) // as in training
   }
   const inputs = all<HTMLInputElement>('input').filter((i) => i.type !== 'hidden')
   const vis = inputs.filter((i) => i.getClientRects().length && getComputedStyle(i).visibility === 'visible')
-  const words = document.createTreeWalker(document.body ?? document.documentElement, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.isContentEditable || /^(?:script|style|noscript|template)$/.test(n.parentElement?.localName ?? '') ? 2 : 1))
+  const words = document.createTreeWalker(document.body ?? document.documentElement, NodeFilter.SHOW_TEXT, (n) => {
+    const e = parentOf.call(n)
+    return !n.nodeValue?.trim() || within(e, 'script,style,noscript,template,[contenteditable]:not([contenteditable="false"])') || !onScreen(e) ? 2 : 1
+  })
   let text = ''
-  while (text.length < 1500 && words.nextNode()) { // (blank space doesn't count)
+  while (text.length < 1500 && document.designMode !== 'on' && words.nextNode()) { // (blank space doesn't count)
     const t = clean(words.currentNode.nodeValue, 1500)
     if (t) text += ' ' + t
   }
@@ -487,25 +499,26 @@ function readPage(host: string): PageFacts {
   return {
     host, hosts, port: location.port, title: clean(document.title), site: attr('meta[property="og:site_name"]', 'content'), text: clean(text, 1500),
     gen: attr('meta[name="generator" i]', 'content').slice(0, 40), icon: attr('link[rel*="icon"]', 'href'),
-    heads: all('h1,h2').slice(0, 6).map((e) => clean(e.textContent, 120)), buttons: all('button,input[type=submit]').slice(0, 6).map((e) => clean(e.textContent || e.getAttribute('value'), 40)),
-    fields: vis.slice(0, 12).map((i) => clean([i.type, i.name, i.placeholder].filter(Boolean).join(' '), 60)), alts: all('img[alt]').map((e) => clean(e.getAttribute('alt'), 60)).filter(Boolean).slice(0, 8),
-    acts: all('form').slice(0, 4).map((e) => clean(e.getAttribute('action'), 120)), links: links.length, dead: links.filter((l) => /^(?:|#|\/|javascript:.*)$/.test(l)).length, frames: document.querySelectorAll('iframe').length,
+    heads: say('h1,h2', 6, 120, (e) => e.textContent), buttons: say('button,input[type=submit]', 6, 40, (e) => e.textContent || e.getAttribute('value')),
+    fields: vis.slice(0, 12).map((i) => clean([i.type, i.name, i.placeholder].filter(Boolean).join(' '), 60)), alts: say('img[alt]', 8, 60, (e) => e.getAttribute('alt')),
+    acts: all('form').slice(0, 4).map((e) => clean(getAttribute.call(e, 'action'), 120)), links: links.length, dead: links.filter((l) => /^(?:|#|\/|javascript:.*)$/.test(l)).length, frames: document.querySelectorAll('iframe').length,
     pw: vis.filter((i) => i.type === 'password').length, pwHidden: inputs.filter((i) => i.type === 'password').length - vis.filter((i) => i.type === 'password').length, secret: vis.filter((i) => i.matches(SECRET_FIELDS)).length,
   }
 }
-let reads = 0
 let lastRead = ''
 let lastAnswer: PageAnswer | null = null
-/** The page checker's opinion. A page that keeps changing is read at most 20 times. */
+/** The page checker's opinion of the page as it is now. Null (it could not be read, or there was
+ *  no answer) excuses nothing. `rescan` already limits how often a changing page is read. */
 async function judge(host: string): Promise<PageAnswer | null> {
-  const now = JSON.stringify(readPage(host))
-  if (now === lastRead || reads >= 20) return lastAnswer
-  reads++
-  lastRead = now
   try {
+    const now = JSON.stringify(readPage(host))
+    if (now === lastRead) return lastAnswer
+    lastRead = now
+    lastAnswer = null
     lastAnswer = ((await chrome.runtime.sendMessage({ type: 'pg-engine', items: [{ op: 'page', input: now }] })) as (PageAnswer | null)[] | undefined)?.[0] ?? null
   } catch {
-    /* the extension was just updated */
+    lastRead = '' // the extension was just updated, or the page got in the way: try again next time
+    lastAnswer = null
   }
   return lastAnswer
 }
@@ -565,7 +578,9 @@ async function pageChecks() {
   const p = await pretence(host, !!offi, v)
   if (offi && !p) return
   // An article about a bank with a log-in box beside it is not a fake of that bank.
-  if (p && (p.always || secrets || hidingSecrets()) && !(p.mention && (await judge(host))?.ordinary)) {
+  // (Not if it shows that bank's logo or heading, or borrows its pictures.)
+  const excused = async () => { const j = p!.mention ? await judge(host) : null; return !!j?.ordinary && !j.shows.includes(p!.brand!.name) }
+  if (p && (p.always || secrets || hidingSecrets()) && !(await excused())) {
     const b = p.brand
     if (!b) return warn('Don’t type your password here', 'This page is on a free website service, where anyone can put one up. A real sign-in is hardly ever there.')
     return warn(`This may not be ${b.name}`, p.host === 'shared' ? `Anyone can make a page on ${ANYONE[host]}, and this one uses ${b.name}’s name. Don’t trust its links or type anything.`

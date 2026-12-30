@@ -36,10 +36,12 @@ export function ownName(title: string, sld: string): boolean {
   const name = sld.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
   if (name.length < 3) return false
   const ws = plain(title).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 30)
+  const dead = new Set<number>() // each (place, word) is tried once, or 'aaaa aaaa ...' would take minutes (RT-72)
   const fits = (at: number, i: number): boolean => {
     if (at === name.length) return true
-    const w = ws[i]
-    if (!w) return false
+    const w = ws[i], key = at * 32 + i
+    if (!w || dead.has(key)) return false
+    dead.add(key)
     for (let n = Math.min(w.length, name.length - at); n > 0; n--) if (name.startsWith(w.slice(0, n), at) && fits(at + n, i + 1)) return true
     return at > 0 && /^(?:of|the|and|for|de|la|di|y|und|et|a)$/.test(w) && fits(at, i + 1)
   }
@@ -49,7 +51,8 @@ export function ownName(title: string, sld: string): boolean {
 const bucket = (n: number) => (n <= 0 ? '0' : n < 3 ? '1' : n < 10 ? '3' : n < 30 ? '10' : n < 100 ? '30' : '100')
 // A word written so that filters can't read it: 'Passwo*d', 'Pâssword', 'pass-word'.
 const HIDDEN_WORD = /(?<![\p{L}\p{N}])p[\W_]?[a@4àáâãäå][\W_]?[s$5][\W_]?[s$5][\W_]?(?:w[\W_]?[o0*òóôõö][\W_]?[r*][\W_]?d|c[\W_]?[o0*][\W_]?d[\W_]?e)(?![\p{L}\p{N}])/giu
-const MIXED = /(?=[^\s]*[a-z])(?=[^\s]*[\p{Script=Cyrillic}\p{Script=Greek}\p{Nl}\p{Script=Cherokee}])[\p{L}\p{Nl}]{4,}/iu
+const OTHER = /[\p{Script=Cyrillic}\p{Script=Greek}\p{Nl}\p{Script=Cherokee}]/u
+const mixed = (s: string) => s.split(/\s+/).some((w) => OTHER.test(w) && /[a-z]/i.test(w) && /[\p{L}\p{Nl}]{4,}/u.test(w))
 
 export function pageFeatures(f: PageFacts): string[] {
   const out = new Set<string>()
@@ -69,7 +72,7 @@ export function pageFeatures(f: PageFacts): string[] {
 
   const all = [title, ...f.heads, ...f.buttons, ...f.fields, f.text].join(' ')
   if ([...all.matchAll(HIDDEN_WORD)].some((m) => !/^pass(?:word|code)$/i.test(m[0]))) out.add('#hidden word')
-  if (MIXED.test(all)) out.add('#mixed letters')
+  if (mixed(all)) out.add('#mixed letters')
 
   // Whose name is on it, and whose pictures.
   const names = (s: string) => { const t = plainWords(plain(s)); return NAMES.some(({ n }) => t.includes(n)) }
@@ -140,19 +143,23 @@ export function pageScore(feats: string[]): number {
 // A name nobody has built anything on yet: 'royalmailcom.one - Resources and Information'.
 const PARKED = /\bfor sale\b|\bparked (?:domain|page)\b|\bcoming soon\b|resources and information|under construction|\bdomain\b|welcome to nginx|index of \//i
 
-export interface PageAnswer { fake: boolean; asks: 0 | 1 | 2; honest: boolean; ordinary: boolean }
+export interface PageAnswer { fake: boolean; asks: 0 | 1 | 2; honest: boolean; ordinary: boolean; shows: string[] }
 /** `fake`: warn about it. `honest`: its address only resembles a brand's, but the page goes by
  *  the site's own name, doesn't mention the brand, and reads like an ordinary site.
- *  `ordinary`: it reads like one, whatever its name. */
+ *  `ordinary`: it reads like one, whatever its name. `shows`: the brands whose name is a heading or a
+ *  picture's text, or whose own pictures, styles or icon it borrows. */
 export function judgePage(f: PageFacts, v: Verdict): PageAnswer {
   const feats = pageFeatures(f), asks = asksFor(f), score = pageScore(feats)
   // An article about a brand that wants no password: be surer before calling it a scam.
   const article = asks < 2 && feats.includes('#about a brand') && !feats.includes('#brand heading')
+  const alts = plainWords(plain(f.alts.join(' | '))), icon = /^(?:https?:)?\/\/([^/:]+)/i.exec(f.icon)?.[1]
+  const from = [...(['img', 'link', 'form'] as const).flatMap((k) => Object.keys(f.hosts[k] ?? {})), ...(icon ? [icon] : [])]
+  const shows = [...new Set([...f.heads.map((h) => claimsToBe(plain(h))?.name), ...NAMES.filter(({ n }) => alts.includes(n)).map(({ b }) => b.name), ...from.map((h) => officialBrandOf(h)?.name)])].filter((x) => x !== undefined)
   const bad = v.signals.filter((x) => x.weight > 0)
-  const seen = plain([f.title, f.site, ...f.heads, ...f.alts].join(' | ')).toLowerCase()
+  const seen = plain([f.title, f.site, ...f.heads, ...f.alts, f.text].join(' | ')).toLowerCase()
   const about = (n: string) => new RegExp(`(?<![\\p{L}])${n.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:s|\\d+)?(?![\\p{L}])`, 'u').test(seen)
   return {
-    asks, ordinary: score < PAGE_MODEL.calm, fake: score > (article ? 1 : 0) && !(asks < 2 && /\bparked domain\b/i.test(f.title)) && worthJudging(f, feats),
+    asks, ordinary: score < PAGE_MODEL.calm && !feats.some((x) => /^#(?:hidden word|mixed letters)$/.test(x)), shows, fake: score > (article ? 1 : 0) && !(asks < 2 && /\bparked domain\b/i.test(f.title)) && worthJudging(f, feats),
     honest: v.level === 'suspicious' && !!v.brand && !v.homoglyphs.length && bad.length === 1 && /^(?:Look-alike of a brand|Brand hidden in a longer name)$/.test(bad[0].label) &&
       score < PAGE_MODEL.calm && !PARKED.test(f.title) && !seen.includes(v.registrable) && ownName(`${f.title} ${f.site}`, v.sld) && (f.title.match(/\p{L}{3,}/gu) ?? []).length > 2 && !about(v.brand.name) && !about(v.brand.core),
   }

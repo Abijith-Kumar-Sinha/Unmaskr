@@ -20,7 +20,7 @@ for (const file of files) for (const l of readFileSync(file, 'utf8').split('\n')
   const f: PageFacts = { gen: '', links: 0, dead: 0, acts: [], ...p, host, port: u.port }
   const official = !!officialBrandOf(host), wk = v.signals[0]?.label === 'Well-known site', known = official || onVerifiedRegistry(host) || LOCAL.test(host) || (wk && !free)
   const is = onVerifiedRegistry(host) ? null : pretends({ host, registrable: v.registrable, title: plain(`${p.title} | ${p.site}`), official, wellKnown: wk })
-  const j = judgePage(f, v), rule = !!is && (is.always || p.secret > 0), stands = rule && !(is!.mention && j.ordinary)
+  const j = judgePage(f, v), rule = !!is && (is.always || p.secret > 0), stands = rule && !(is!.mention && j.ordinary && !j.shows.includes(is!.brand!.name))
   const address = v.level === 'dangerous' ? true : v.level === 'suspicious' && !j.honest
   const live = asksFor(f) > 0 || worthJudging(f, pageFeatures(f))
   for (const who of [p.label === 'phish' ? 'fakes' : 'genuine', ...(p.label === 'phish' && live ? ['fakes that ask for something or use a name'] : []), ...(p.label !== 'phish' && !known ? ['genuine, not well known'] : [])]) {

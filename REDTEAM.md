@@ -343,3 +343,12 @@ npx tsx scripts/redteam/fuzz.ts after   # attack families + benign controls
 npx tsx scripts/eval/evaluate.ts        # Tranco 50k + controlled positives
 npm run build:ext                       # dev build (demo hook) → extension-dist/
 ```
+
+**v0.10.0 (new page checker), before release.** An automated review of the change found three holes and we found a fourth (RT-75) while fixing them. All fixed, each with a check in `scripts/test.ts` or `scripts/e2e.py`:
+
+| ID | Problem | Fix |
+|---|---|---|
+| RT-72 | A title of a few long words made of one letter (`aaaaaaaa aaaaaaaa ...`) froze the checker every tab shares: 8 s for ten words, minutes for more, with no warnings anywhere meanwhile | Each place in the name is tried once per word: under 1 ms |
+| RT-73 | A form with a field called `getAttribute` stopped the page from being read, so it got no warning; and after 20 changes the last opinion was kept for good | Read through the browser's own functions; a page that can't be read is excused nothing; a changed page is always read again |
+| RT-74 | Honest text hidden inside a fake could make it read as ordinary | Only what is visible counts, and a page that shows the brand's heading, logo or pictures is never excused |
+| RT-75 | Hundreds of very long image addresses made the page too big to judge, so it got no warning | At most eight addresses of a kind are sent, as in training |

@@ -246,7 +246,7 @@ for (const [t, want] of Object.entries({
 console.log('links in a message: all OK')
 
 // ── Sign-in pages: whose name is in the title? ──
-import { LOCAL, brandInTitle, pretends } from '../src/ext/signin'
+import { LOCAL, brandInTitle, claimsToBe, pretends } from '../src/ext/signin'
 import { judgePage, ownName, type PageFacts } from '../src/algorithms/pageModel'
 for (const t of ['Online Booking | Patient sign in', 'General Ledger - Log in', 'Apple Valley School District - Parent login', 'Red Apple Orchard | Member login', 'Chase High School | Staff login',
   'Steam deck tips and tricks | Forum - Sign in', 'RBI Retail Direct | Reserve Bank of India', 'Login | Export-Import Bank of India', 'Small Industries Development Bank of India - Vendor Login',
@@ -311,4 +311,14 @@ for (const f of [page('taskflow.vercel.app', 'TaskFlow | Login', { ...form, head
 if (!judged(page('help-review-9921.click', 'Business Help Center | Privacy Policy', { heads: ['Privacy Center'], fields: ['text full_name Full name', 'email email Business email address', 'tel phone Phone number'], buttons: ['Submit'], text: 'We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. Submit an appeal within 24 hours or your account will be permanently disabled.' })).fake) throw new Error('page checker: a fake help centre')
 const aytm = page('aytm.com', 'aytm | Agile consumer insights for curious minds', { heads: ['Market research made easy'], text: 'Solutions Products Pricing Resources Customers', links: 20 })
 if (!judged(aytm).honest || judged({ ...aytm, title: 'Paytm | Log in' }).honest || judged({ ...aytm, title: 'aytm.com - aytm Resources and Information' }).honest || judged({ ...aytm, alts: ['Paytm'] }).honest) throw new Error('page checker: honest site with a similar name')
+// RT-72: a title made of one letter must not freeze the checker that every tab shares.
+const started = performance.now()
+ownName(Array(30).fill('a'.repeat(60)).join(' '), 'a'.repeat(62) + 'b')
+judged(page('a'.repeat(62) + 'b.com', Array(60).fill('aaaaaaaa').join(' '), { text: 'a\u0430'.repeat(750) }))
+if (performance.now() - started > 1000) throw new Error('page checker: a title must not freeze it')
+// RT-74: an article about a bank is excused; one that shows the bank's own logo is not.
+const article = page('dailynews.in', 'HDFC Bank raises fees | Daily News', { text: 'Daily News Business Sports Politics Weather. The bank said on Monday that charges for cash withdrawals will go up from April, our reporter writes. Subscribe to our newsletter. Read more stories', links: 80, icon: '/favicon.ico', fields: ['password Password'], pw: 1, secret: 1 })
+const may = (f: PageFacts) => judged(f).ordinary && !judged(f).shows.includes('HDFC Bank')
+if (!may(article) || !may({ ...article, alts: ['Facebook', 'YouTube'] }) || may({ ...article, alts: ['HDFC Bank logo'] }) || may({ ...article, hosts: { img: { 'www.hdfcbank.com': 1 } } }) || may({ ...article, heads: ['HDFC Bank NetBanking'] })) throw new Error('page checker: what may be excused')
+if (claimsToBe('Welcome to HDFC Bank NetBanking')?.name !== 'HDFC Bank') throw new Error('netbanking is no other name')
 console.log('page checker: all OK')
