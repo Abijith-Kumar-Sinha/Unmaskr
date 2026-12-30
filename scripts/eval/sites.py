@@ -8,12 +8,11 @@ With `about` in front of the half (about-dev), it reads instead up to three page
 with a protected brand's name in the link: 'SBI balance check number', 'How to use WhatsApp Web'.
 dev takes list positions i % 5 == 1, exam i % 5 == 4, the same wall as bench.ts.
 """
-import concurrent.futures as cf, json, random, re, sys, urllib3
+import concurrent.futures as cf, json, random, re, sys
 from urllib.parse import urljoin, urlsplit
 import requests
 from lxml import html as H
 from pagefacts import facts
-urllib3.disable_warnings()
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Safari/537.36', 'Accept-Language': 'en-IN,en;q=0.8'}
 IN = re.compile(r'log.?in|sign.?in|account|portal|webmail|net.?banking|register', re.I)
 
@@ -24,7 +23,7 @@ def brands():
     return re.compile(r'(?<!\w)(?:' + '|'.join(sorted(map(re.escape, names), key=len, reverse=True)) + r')(?!\w)')
 
 def page(url):
-    with requests.get(url, headers=UA, timeout=(5, 8), stream=True, verify=False) as r:
+    with requests.get(url, headers=UA, timeout=(5, 8), stream=True) as r:
         if r.status_code != 200 or 'html' not in r.headers.get('content-type', 'html'): return None
         b = r.raw.read(1_500_000, decode_content=True)
         enc = r.encoding if r.encoding and r.encoding.lower() != 'iso-8859-1' else 'utf-8'
@@ -34,6 +33,7 @@ def site(host):
     got = None
     for u in ('https://' + host + '/', 'http://' + host + '/'):
         try: got = page(u); break
+        except requests.exceptions.SSLError: return [] # a bad certificate: skip the site, don't fall back to http
         except Exception: continue
     if not got: return []
     out = [got]
