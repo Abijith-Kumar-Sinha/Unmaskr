@@ -1,6 +1,6 @@
 # Unmaskr — Privacy Policy
 
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-30_
 
 **Short version: Unmaskr does everything on your device and uploads nothing.
 There are no servers, no accounts, no tracking, and no third parties. Your browsing
@@ -24,10 +24,14 @@ looks at, what it stores, and what it does **not** do.
   checks: the page **title** (does a page that names a bank actually belong to that
   bank?), **whether** a password / OTP / card field is present — *never what you type
   in it* —, the **text of links** (does a link that says `hdfcbank.com` really go
-  there?), and the addresses of embedded frames and pop-up "sign-in windows". These
+  there?), and the addresses of embedded frames and pop-up "sign-in windows". On sites
+  that are not well known it also reads the page's **own words** (headings, button and field
+  labels, the first 1,500 characters) to judge whether it reads like a fake. These
   checks run locally and nothing they see is stored or sent.
 - **A message or link you paste into the popup.** It is checked for web addresses on
   your device and forgotten when the popup closes.
+- **"Tell us" in the popup** opens an email in your own mail app with the site's name and
+  Unmaskr's answer filled in. You see all of it, and nothing leaves unless you send it.
 - It does **not** read what you type, your passwords, cookies, files or browsing
   history.
 - The detection engine ships with **offline reference lists** inside the extension:
@@ -86,7 +90,7 @@ including the Limited Use requirements.
 ## Changes & contact
 
 If this policy changes, the updated version will be published in this repository.
-Questions or concerns: **Abijith Kumar Sinha** — abijithkumar2004@gmail.com ·
+Questions or concerns: **Abijith Kumar Sinha** — unmaskr.support@gmail.com ·
 project repository: https://github.com/Abijith-Kumar-Sinha/Unmaskr
 
 Unmaskr is open-source — you are welcome to read the code and confirm that every

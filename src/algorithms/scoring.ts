@@ -264,7 +264,7 @@ export function oauthRedirectTarget(href: string, depth = 0): string | null {
 // ponytail: tuned to one wave of scams, blind to names made of real words. Re-measure or drop it.
 const madeUp = (sld: string, suffix: string) => {
   if (suffix !== 'pages.dev') return false
-  const parts = sld.split('-').filter(Boolean)
+  const parts = sld.replace(/-(?=[a-z]*\d)[a-z0-9]{3}$/, '').split('-').filter(Boolean) // Cloudflare itself adds '-3ty' to a taken name
   return parts.length >= 3 && !parts.slice(0, 5).some(isWord) // five: a word search takes most of a millisecond
 }
 
@@ -327,7 +327,10 @@ function differentWord(b: Brand, word: string, dist: number, strongDisguise: boo
 // digit for a letter (paypa1center) or rn / vv for m / w (rnicrosoft-auth). It must be
 // exact once undone, so ordinary names don't match.
 const DIGIT: Record<string, string> = { 0: 'o', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', 9: 'g' }
+// q for g and i for l look the same at a glance: gooqle-maps, teamsmlcrosoft.
+const twin = (s: string) => s.replace(/q/g, 'g').replace(/i/g, 'l')
 function respelt(label: string, corroborated: boolean, brands: Brand[]) {
+  const twins = twin(label), twinParts = twins.split('-')
   const parts = label.split('-')
   const unpaired = label.replace(/rn/g, 'm').replace(/vv/g, 'w')
   const undigit = /\d/.test(label) ? ['l', 'i'].map((one) => label.replace(/\d/g, (d) => (d === '1' ? one : DIGIT[d] ?? d))) : []
@@ -347,6 +350,11 @@ function respelt(label: string, corroborated: boolean, brands: Brand[]) {
         const was = label.slice(i, i + b.core.length)
         if (i >= 0 && was !== b.core) return { brand: b, word: was, visual: true }
       }
+    }
+    if (b.core.length >= 6 && !b.generic && !b.nearWord && !label.includes(b.core)) {
+      // Glued to other words, only a long name can't be there by chance.
+      const t = twin(b.core), i = b.core.length >= 8 && !b.common ? twins.indexOf(t) : twinParts.includes(t) ? twins.indexOf(t) : -1
+      if (i >= 0) return { brand: b, word: label.slice(i, i + t.length), visual: true }
     }
     if (b.core.length >= 5 && !b.generic && unpaired !== label && unpaired.includes(b.core) && !label.includes(b.core)) {
       return { brand: b, word: b.core.replace(/m/g, 'rn').replace(/w/g, 'vv'), visual: true }
@@ -643,7 +651,9 @@ function judge(input: string, extraBrands: Brand[], allow: Set<string> | undefin
     // Cheap hosting or a cheap ending is not enough for a name that sits inside
     // ordinary words (applepie.github.io); bait or digits are. A payment or bank name at the
     // front (gpayindia.xyz) is no ordinary word.
-    const cheap = tldSuspicious && (!b?.common || /[\d-]/.test(rest) || (STRICT_COMBO.has(b.category) && rest.startsWith('|')))
+    // Every other student project is a hotel-booking.vercel.app: on free hosting that word needs
+    // bait, or a page that looks fake. (Ledger, Exodus and Chase don't: hundreds of fakes there.)
+    const cheap = tldSuspicious && !(hosted && b?.core === 'booking') && (!b?.common || /[\d-]/.test(rest) || (STRICT_COMBO.has(b.category) && rest.startsWith('|')))
     const corroborated = ABLATE.noCorroboration || bait || cheap || homoglyphUsed || typoClose
     // Combosquat (RT-05): a protected brand as a whole hyphen-separated word
     // (hdfcbank-netbanking.com, google-cards.com) is a warning even with no lure

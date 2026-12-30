@@ -3,7 +3,7 @@ import { analyze, officialBrandOf, oauthRedirectTarget, onVerifiedRegistry, pars
 import { predictML } from '../algorithms/mlScore'
 import { BRANDS } from '../data/brands'
 import { setPopularList } from '../algorithms/popular'
-import { skeleton } from '../algorithms/confusables'
+import { judgePage, plain } from '../algorithms/pageModel'
 import { LETTERS } from './letters'
 import { linksIn } from './links'
 import { getTrustedBrands, recordVisit, bumpScanned, recordBlock, getEnabled, getAllow, getLearn, setLearn, ENABLED_KEY, LEARN_KEY } from './storage'
@@ -48,6 +48,7 @@ function hostFromUrl(url: string): string | null {
 // to our own page instead (RT-50). What must outlive this worker's naps is kept in
 // chrome.storage.session, which the browser empties when it closes.
 const tabKey = (tabId: number) => 'tab:' + tabId
+const fineKey = (tabId: number) => 'fine:' + tabId
 const onceKey = (tabId: number, host: string) => `once:${tabId}|${parseHost(host).registrable || host}`
 const session = async <T,>(key: string) => (await chrome.storage.session.get(key))[key] as T | undefined
 
@@ -130,6 +131,8 @@ async function checkTab(tabId: number, url: string | undefined, count: boolean, 
   // Don't downgrade a tab that's actively showing a block screen (the overlay's
   // red badge is authoritative) unless this scan is itself dangerous.
   // Nor clear a page's own warning ('!'): a badge lasts only until the tab moves, so it is about this page.
+  // A real site that only resembles a brand's: the page has been read (content.ts).
+  if (v.level === 'suspicious' && (await session(fineKey(tabId))) === host) return
   const keep = v.level === 'safe' && !allow.has(v.registrable) && ((await chrome.action.getBadgeText({ tabId }).catch(() => '')) === BADGE.suspicious.text || warnedTabs.has(tabId))
   if (!keep && !(blockedTabs.has(tabId) && v.level !== 'dangerous')) {
     chrome.action.setBadgeText({ tabId, text: b.text }).catch(() => {})
@@ -158,7 +161,7 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   blockedTabs.delete(tabId)
-  chrome.storage.session.get(null).then((all) => chrome.storage.session.remove(Object.keys(all).filter((k) => k === tabKey(tabId) || k.startsWith(`once:${tabId}|`)))).catch(() => {})
+  chrome.storage.session.get(null).then((all) => chrome.storage.session.remove(Object.keys(all).filter((k) => k === tabKey(tabId) || k === fineKey(tabId) || k.startsWith(`once:${tabId}|`)))).catch(() => {})
 })
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
@@ -184,6 +187,14 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   warnedTabs.add(tabId)
   chrome.action.setBadgeText({ tabId, text: BADGE.suspicious.text }).catch(() => {})
   chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE.suspicious.color }).catch(() => {})
+})
+
+// The address looked suspicious, but the page is an honest site of its own: no badge.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  const tabId = sender.tab?.id, host = hostFromUrl(sender.url ?? '')
+  if (msg?.type !== 'pg-fine' || sender.id !== chrome.runtime.id || tabId == null || !host) return
+  if (!sender.tab?.incognito) void chrome.storage.session.set({ [fineKey(tabId)]: host })
+  chrome.action.setBadgeText({ tabId, text: '' }).catch(() => {})
 })
 
 // The content script asks to leave a page: its address is dangerous, or it is
@@ -306,7 +317,11 @@ async function answer(op: unknown, input: unknown): Promise<unknown> {
     case 'oauth': return oauthRedirectTarget(input) // page URLs: not worth caching
     case 'allowed': return ctx.allow.has(parseHost(input).registrable) || onVerifiedRegistry(input)
     case 'ml': res = predictML(input); break
-    case 'plain': return input.replace(/\P{ASCII}/gu, (c) => (/\p{L}/u.test(c) ? skeleton(c) : c)) // look-alike letters in a page's title
+    case 'plain': return plain(input) // look-alike letters in a page's title
+    case 'page': { // a page's own words, judged here and never kept
+      const f = JSON.parse(input)
+      return judgePage(f, analyze(f.host, ctx.trusted, ctx.allow))
+    }
     case 'links': return linksIn(input) // a pasted message, never kept
     case 'letters': return LETTERS // the block screen's drawn letters
     default: return null

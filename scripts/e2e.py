@@ -33,7 +33,7 @@ PAGES = {
     "links.example": PAGE + ''.join(h for h, _ in BADGES),
     "/paypal-login": '<!doctype html><title>PayPal: log in</title><h1>PayPal</h1><form><input type="email"><input type="password"></form>',
     "/hdfc-login": '<!doctype html><title>Welcome to HDFC Bank NetBanking</title><input type="password">',
-    "/school-login": '<!doctype html><title>Apple Valley School | Online Booking</title><input type="password">',
+    "/school-login": '<!doctype html><title>Apple Valley School | Online Booking</title><h1>Apple Valley School</h1><p>Book a parent evening. Choose a teacher and a time, then log in with the code from your letter. Questions? Ring the school office.</p><a href="/term-dates">Term dates</a> <a href="/staff">Our staff</a><input type="password">',
     "/mail-login": '<!doctype html><title>Outlook</title><input type="password">',
     "/secret-login": '<!doctype html><title>PayPal: log in</title><input type="text" style="-webkit-text-security:disc">',
     "/faq": '<!doctype html><title>Help</title>' + '<details><summary>Q</summary>A</details>' * 12,
@@ -50,13 +50,21 @@ PAGES = {
     "/late-part": '<!doctype html><body><script>setTimeout(() => document.body.innerHTML = "<input type=password>", 2500)</script>',
     "/wallet": '<!doctype html><meta charset="utf-8"><title>MetaMask® Login | Getting started with MetaMask</title><h1>MetaMask</h1><a href="/next">Continue</a>',
     "/late-wallet": '<!doctype html><title>MetaMask Login</title><h1>MetaMask</h1><script>setTimeout(() => document.body.insertAdjacentHTML("beforeend", "<input type=password>"), 2000)</script>',
-    "/blog-post": '<!doctype html><title>How to recover your WhatsApp account | Tips for Mum</title><h1>Tips</h1>',
+    "/blog-post": '<!doctype html><title>How to recover your WhatsApp account | Tips for Mum</title><h1>How to recover your WhatsApp account</h1><p>Posted on 3 March. If you have lost your phone, first ask your network for a new SIM. Then install WhatsApp again and enter your number. A code comes by SMS. Never share this code with anybody.</p><a href="/about">About</a> <a href="/archive">Older posts</a>',
     "/slides": '<!doctype html><title>AT&T Mail - Google Slides</title><h1>AT&T</h1>',
     "/form-window": '<!doctype html><title>Shop</title><div style="position:fixed;top:60px;width:400px;height:300px"><div>accounts.google.com</div><form><input type="hidden" name="parentElement"><iframe src="/frame"></iframe></form></div>',
     "hog.example": """<!doctype html><script>const r = () => Array.from({length: 5}, () => 'bcdfghjklmnpqrstvwxz'[Math.random() * 20 | 0]).join('')
 const add = () => document.body.replaceChildren(...Array.from({length: 3000}, () => Object.assign(document.createElement('a'), {textContent: 'x ', href: 'http://' + Array.from({length: 40}, r).join('-') + '.pages.dev/'})))
 onload = () => { add(); setInterval(add, 1500) }</script><body>""",
     "/typed": '<!doctype html><title>x</title><div style="position:fixed"><input id="t"><input id="p" type="password"><iframe src="/frame"></iframe></div>',
+    "/appeal": '<!doctype html><title>Business Help Center | Privacy Policy</title><h1>Privacy Center</h1><img alt="warning icon" src="/i.png"><p>We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. If you believe this is a mistake, submit an appeal within 24 hours or your account will be permanently disabled.</p><form action="send.php"><input name="full_name" placeholder="Full name"><input type="email" name="email" placeholder="Business email address"><input type="tel" name="phone" placeholder="Phone number"><button>Submit</button></form>',
+    "/webmail": '<!doctype html><title>Webmail Login</title><form><input name="email"><input type="password" name="pass" placeholder="Pâssword"></form><p>Your mailbox is almost full. Verify your e-mail account now to keep receiving messages.</p>',
+    "/contact": '<!doctype html><title>Sunrise Bakery | Contact us</title><h1>Contact us</h1><p>We bake bread and cakes every morning in Jayanagar. Send us a message and we will write back.</p><a href="/menu">Menu</a> <a href="/about">About</a><form><input name="name" placeholder="Your name"><input type="email" name="email" placeholder="Email"><button>Send</button></form>',
+    "/college-login": '<!doctype html><title>Student Login | Green Valley College</title><h1>Student Login</h1><p>Green Valley College of Engineering, Mysuru. Admissions Departments Library Placements</p><a href="/admissions">Admissions</a> <a href="/library">Library</a><form><input name="usn" placeholder="USN"><input type="password" name="pwd" placeholder="Password"><button>Login</button></form>',
+    "/project-login": '<!doctype html><title>TaskFlow | Login</title><link rel="icon" href="/favicon.ico"><h1>Welcome back</h1><p>Log in to manage your tasks</p><form action=""><input type="email" name="email" placeholder="Enter your email"><input type="password" name="password" placeholder="Enter your password"><button>Login</button></form><p>Don’t have an account? <a href="/signup">Sign up</a></p>',
+    "/insights": '<!doctype html><title>aytm | Agile consumer insights for curious minds</title><h1>Market research made easy</h1><p>Solutions Overview Center Products Pricing Resources Customers. Ask your customers what they think.</p><a href="/a">Pricing</a><a href="/b">Customers</a>',
+    "/login-insights": '<!doctype html><title>aytm | Agile consumer insights for curious minds</title><h1>Log in to aytm</h1><p>Solutions Overview Center Products Pricing Resources Customers.</p><input type="password">',
+    "/parked": '<!doctype html><title>aytm.com - aytm Resources and Information</title><h1>aytm.com</h1>',
     "/form": '<!doctype html><title>x</title><form method="post" action="http://secure-paypal.xyz/posted"><button>Pay</button></form>',
 }
 # url -> what must appear: 'block' (the tab moves to our page), 'bar', or None
@@ -93,8 +101,17 @@ CASES = {
     "http://some-page.webflow.io/school-login": "bar",     # a password on a page builder
     "http://docs.google.com/slides": "bar",                # anyone can publish there
     "http://docs.google.com/blog-post": None,
-    "http://random-shop-page.com/wallet": None,            # its own address, and asks for nothing
+    "http://random-shop-page.com/wallet": "bar",           # its own address and no password box, but it says it is MetaMask
     "http://random-shop-page.com/school-login": None,
+    "http://help-review-9921.click/appeal": "bar",         # the page checker: a fake help centre that names nobody
+    "http://random-shop-page.com/webmail": "bar",
+    "http://sunrise-bakery.in/contact": None,              # …and ordinary pages with a form
+    "http://greenvalleycollege.in/college-login": None,
+    "http://taskflow.vercel.app/project-login": None,      # a student's own project
+    "http://aytm.com/insights": None,                      # a real company, one letter from Paytm
+    "http://aytm.com/login-insights": "bar",               # …but a password always gets the warning
+    "http://aytm.com/parked": "bar",
+    "http://aytm.com/": "bar",
     "http://mail.some-company.com/mail-login": None,
     "http://netbanking.hdfc.bank.in/hdfc-login": None,
     "http://192.168.1.1/paypal-login": None,               # your own network
@@ -212,6 +229,9 @@ def main():
         sw.evaluate("() => chrome.storage.local.remove('pg_allow')")
         pop, got = over("http://random-shop-page.com/paypal-login", seen); say(got == "Be careful on this page", "popup over a yellow-bar page ->", got); pop.close()
         pop, got = over("http://kervzani-zulkari-velmuko.pages.dev/", seen); say(got == "Be careful with this address", "popup over a made-up name ->", got); pop.close()
+        pop, got = over("http://aytm.com/insights", lambda: page.wait_for_timeout(900) or True); say(got == "This is not Paytm" and pop.get_by_text("Mark it as safe").count() == 0, "popup over a real site with a similar name ->", got); pop.close()
+        pop, got = over("http://random-shop-page.com/paypal-login", seen); mail = pop.get_by_role("link", name="Tell us").get_attribute("href")
+        say(mail.startswith("mailto:unmaskr.support@gmail.com?") and "Website%3A%20random-shop-page.com%0A" in mail and "paypal-login" not in mail, "'Tell us' names the site, not the page ->", mail[:120]); pop.close()
         # Refreshing the warning page: the popup still knows it
         open_("http://secure-paypal.xyz/f5"); until(stopped); page.reload(); page.wait_for_timeout(800)
         with ctx.expect_page() as got: sw.evaluate("() => { chrome.tabs.create({url: 'popup.html', active: false}) }")
@@ -226,8 +246,8 @@ def main():
         say(gone and not seen(), "the bar is first in line for the keyboard, and stays closed", gone, seen()[:60])
         # Nothing a person types is ever sent to the engine
         sw.evaluate("() => { self.heard = []; chrome.runtime.onMessage.addListener((m) => { self.heard.push(JSON.stringify(m)) }) }")
-        page.goto("http://typed.example/typed"); page.fill("#t", "sunny.beach"); page.fill("#p", "secret.word"); page.click("#p"); page.wait_for_timeout(1500)
-        heard = sw.evaluate("() => self.heard.join()"); say("typed.example" in heard and "sunny" not in heard and "secret" not in heard, "what you type is never read")
+        page.goto("http://typed.example/typed"); page.fill("#t", "sunny.beach"); page.fill("#p", "purple.word"); page.click("#p"); page.wait_for_timeout(1500)
+        heard = sw.evaluate("() => self.heard.join()"); say("typed.example" in heard and "sunny" not in heard and "purple" not in heard, "what you type is never read")
         # The demo links on the project's page
         open_("https://example.com/#unmaskr-test=hdfcbank-kyc.xyz"); say(until(stopped), "demo link ->", page.url[:60])
 

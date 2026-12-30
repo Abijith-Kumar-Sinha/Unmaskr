@@ -34,7 +34,7 @@ export function brandInTitle(raw: string, strict = false): Brand | null {
 
 // Services where anyone can put up a page in minutes. Half of a year's phishing pages sat on
 // one. (Not every shared host: companies sign in at their own zendesk.com or sharepoint.com.)
-const FREE = new RegExp('(?:^|\\.)(?:' + ['pages\\.dev', 'workers\\.dev', 'r2\\.dev', 'vercel\\.app', 'netlify\\.app', 'web\\.app', 'firebaseapp\\.com', 'github\\.io', 'gitbook\\.io', 'webflow\\.io',
+export const FREE = new RegExp('(?:^|\\.)(?:' + ['pages\\.dev', 'workers\\.dev', 'r2\\.dev', 'vercel\\.app', 'netlify\\.app', 'web\\.app', 'firebaseapp\\.com', 'github\\.io', 'gitbook\\.io', 'webflow\\.io',
   'weebly\\.com', 'weeblysite\\.com', 'square\\.site', 'wixsite\\.com', 'wixstudio\\.(?:com|io)', 'blogspot\\.[a-z.]{2,6}', 'wordpress\\.com', 'godaddysites\\.com', 'framer\\.(?:app|website|media|ai)', 'typedream\\.app', 'carrd\\.co',
   'glitch\\.me', 'surge\\.sh', 'studio\\.site', 'mystrikingly\\.com', 'jimdofree\\.com', 'jimdosite\\.com', 'webnode\\.[a-z]+', 'yolasite\\.com', 'webador\\.com', 'notion\\.site', 'craftum\\.io', 'webcindario\\.com',
   '000webhostapp\\.com', 'infinityfreeapp\\.com', 'somee\\.com', 'bolt\\.host', 'lovable\\.app', 'replit\\.(?:app|dev)', 'repl\\.co', 'onrender\\.com', 'herokuapp\\.com', 'amplifyapp\\.com', 'wasmer\\.app', 'fly\\.dev', 'pantheonsite\\.io',
@@ -44,14 +44,14 @@ const FILES = /(?:^|\.)(?:r2\.dev|blogspot\.[a-z.]{2,6}|dweb\.link|w3s\.link|clo
 
 // Words that give no name of their own.
 const NO_NAME = /(?<![\p{L}\p{N}])(?:log|sign|in|into|on|up|login|signin|logon|to|or|of|for|by|at|your|my|our|the|a|an|is|id|account|accounts|welcome|secure|official|site|website|online|net|banking|internet|mobile|personal|corporate|retail|web|webmail|mail|mailbox|app|apps|home|homepage|page|verify|verified|verification|confirm|security|update|upgrade|kyc|password|payment|payments|parcel|tracking|track|results|please|and|continue|portal|customer|user|join|now|with|access|sso|community|platform|package|delivery|shipment|pay|wallet|wallets|extension|extensions|browser|chrome|hardware|crypto|getting|get|started|start|download|live|desktop|pro|support|help|center|centre|service|services|business|policy|privacy|terms|appeal|form|request|badge|blue|tick|check|free|new|us|uk|en|io|com|org|co|connect|recovery|recover|enter|webflow|gitbook|google|slides|drawings|docs|sheets|forms|copyright|store|shop|card|gift|bonus|event|reward|rewards|claim|r|tm|usa|has|been|locked|suspended|restricted|limited|warning|action|required|alert|notice|bridge|decentralized|gateway|digital|asset|exchange|trading|starting|introducing|device|bitcoin|cryptocurrency|blockchain|ethereum|based)(?![\p{L}\p{N}])/giu
-const words = (s: string) => ` ${s.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}&]+/gu, ' ').trim().toLowerCase()} `
-const NAMES = BRANDS.flatMap((b) => [...new Set([words(b.name), ` ${b.core} `, ...(b.called ?? []).map(words)])].map((n) => ({ n, b })))
+export const plainWords = (s: string) => ` ${s.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}&]+/gu, ' ').trim().toLowerCase()} `
+export const NAMES = BRANDS.flatMap((b) => [...new Set([plainWords(b.name), ` ${b.core} `, ...(b.called ?? []).map(plainWords)])].map((n) => ({ n, b })))
   .filter(({ n }) => n.length > 4).sort((x, y) => y.n.length - x.n.length)
 
 /** The brand a title says the page IS, giving no other name. 'MetaMask® Login | Getting started'
  *  says so; 'How to recover your WhatsApp account' and 'Netflix | My film blog' only mention one. */
 export function claimsToBe(raw: string): Brand | null {
-  let t = words(raw.slice(0, 500))
+  let t = plainWords(raw.slice(0, 500))
   let who: Brand | null = null
   for (const { n, b } of NAMES) {
     if (!t.includes(n)) continue
@@ -64,7 +64,7 @@ export function claimsToBe(raw: string): Brand | null {
 /** 'MetaMask®', 'Trezor.io/Start®': on a free page the mark is there to look official. */
 export function marked(raw: string): Brand | null {
   for (const m of raw.slice(0, 500).split(/[®™]/).slice(0, -1)) {
-    const before = words(m)
+    const before = plainWords(m)
     const hit = NAMES.find(({ n }) => before.endsWith(n) || / (?:io|com) start $/.test(before) && before.includes(n))
     if (hit) return hit.b
   }
@@ -74,13 +74,14 @@ export function marked(raw: string): Brand | null {
 /** 'Trezor Login - Secure Access to Your Crypto Wallet': a bank or wallet comes first, and it is about getting in. */
 const GET_IN = /\b(?:log ?in|sign ?in|wallet|extension|bridge|suite|start|official|secure|set ?up|support|download|access|recover|verify)\b/i
 export function leads(raw: string): Brand | null {
-  const t = words(raw.slice(0, 500))
+  const t = plainWords(raw.slice(0, 500))
   return GET_IN.test(t) ? NAMES.find(({ n, b }) => /^(?:Crypto|Finance|Bank|Payments)$/.test(b.category) && n.length > 5 && t.startsWith(n))?.b ?? null : null
 }
 
-export interface Pretence { brand: Brand | null; host: 'free' | 'shared' | 'own'; always: boolean }
+export interface Pretence { brand: Brand | null; host: 'free' | 'shared' | 'own'; always: boolean; mention?: boolean }
 /** What a page passes itself off as. `always`: warn at once. Otherwise only if it asks for a
- *  password. `official`: the address is a brand's own, `wellKnown`: a much visited site. */
+ *  password. `mention`: the title only names the brand among other words, so an article may do it
+ *  too. `official`: the address is a brand's own, `wellKnown`: a much visited site. */
 export function pretends(p: { host: string; registrable: string; title: string; official: boolean; wellKnown: boolean }): Pretence | null {
   const host = p.host.replace(/\.$/, '') // 'docs.google.com.' is the same site
   // Google's address, but anyone can publish a page there and call it 'AT&T Mail'.
@@ -98,6 +99,6 @@ export function pretends(p: { host: string; registrable: string; title: string; 
   }
   const b = brandInTitle(p.title, known) ?? (known ? null : claimsToBe(p.title))
   // Companies run their own GitHub at github.<their site>, and every one's webmail says Outlook.
-  if (b && b.category !== 'Mail' && !(b.core === 'github' && host.startsWith('github.') && known)) return { brand: b, host: 'own', always: false }
+  if (b && b.category !== 'Mail' && !(b.core === 'github' && host.startsWith('github.') && known)) return { brand: b, host: 'own', always: false, mention: !claimsToBe(p.title) }
   return FILES.test(host) && !known ? { brand: null, host: 'free', always: false } : null
 }

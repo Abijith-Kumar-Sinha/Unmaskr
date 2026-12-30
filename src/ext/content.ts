@@ -2,9 +2,10 @@
 // The detection engine lives in the background service worker (one copy for the
 // whole browser); this script only asks it questions, so each tab stays light.
 import type { Verdict } from '../algorithms/scoring'
+import type { PageAnswer, PageFacts } from '../algorithms/pageModel'
 import { BRANDS, type Brand } from '../data/brands'
 import { ANYONE, SHORTENERS, unwrap } from './links'
-import { pretends, type Pretence } from './signin'
+import { FREE, LOCAL, pretends, type Pretence } from './signin'
 import { STAGE_CSS, animate, arrow, blockWords, draw, el, learned, segments, spring, unmask, type Letters } from './unmask'
 
 // Build-time flag, replaced by esbuild `define`. `true` in dev/demo builds,
@@ -46,7 +47,7 @@ const within = (t: EventTarget | null, what: string): boolean => {
 }
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
-type Op = 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
+type Op = 'page' | 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
 async function ask(reqs: Req[]): Promise<unknown[]> {
   const key = (r: Req) => r.op + '|' + r.input
@@ -460,6 +461,56 @@ async function pretence(host: string, official: boolean, v: Verdict | null): Pro
   return named.is
 }
 
+// What the page checker in the worker reads (pageModel.ts): the page's own words and shape, as
+// scripts/eval/pagefacts.py reads them off a saved page. Nothing a person typed, and it never
+// leaves this computer.
+function readPage(host: string): PageFacts {
+  const clean = (t: string | null | undefined, n = 300) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n)
+  const all = <T extends Element>(q: string) => [...document.querySelectorAll<T>(q)]
+  const attr = (q: string, a: string) => clean(document.querySelector(q)?.getAttribute(a), 200)
+  const hosts: PageFacts['hosts'] = {}
+  for (const [tag, at] of [['img', 'src'], ['link', 'href'], ['script', 'src'], ['a', 'href'], ['form', 'action']] as const) {
+    for (const e of all(`${tag}[${at}]`).slice(0, 400)) {
+      const h = /^(?:https?:)?\/\/([^/:?#]+)/i.exec(e.getAttribute(at)!.trim())?.[1].toLowerCase()
+      if (h && h !== host) (hosts[tag] ??= {})[h] = 1
+    }
+  }
+  const inputs = all<HTMLInputElement>('input').filter((i) => i.type !== 'hidden')
+  const vis = inputs.filter((i) => i.getClientRects().length && getComputedStyle(i).visibility === 'visible')
+  const words = document.createTreeWalker(document.body ?? document.documentElement, NodeFilter.SHOW_TEXT, (n) => (n.parentElement?.isContentEditable || /^(?:script|style|noscript|template)$/.test(n.parentElement?.localName ?? '') ? 2 : 1))
+  let text = ''
+  while (text.length < 1500 && words.nextNode()) { // (blank space doesn't count)
+    const t = clean(words.currentNode.nodeValue, 1500)
+    if (t) text += ' ' + t
+  }
+  const links = all('a').map((a) => (a.getAttribute('href') ?? '').trim().toLowerCase())
+  return {
+    host, hosts, port: location.port, title: clean(document.title), site: attr('meta[property="og:site_name"]', 'content'), text: clean(text, 1500),
+    gen: attr('meta[name="generator" i]', 'content').slice(0, 40), icon: attr('link[rel*="icon"]', 'href'),
+    heads: all('h1,h2').slice(0, 6).map((e) => clean(e.textContent, 120)), buttons: all('button,input[type=submit]').slice(0, 6).map((e) => clean(e.textContent || e.getAttribute('value'), 40)),
+    fields: vis.slice(0, 12).map((i) => clean([i.type, i.name, i.placeholder].filter(Boolean).join(' '), 60)), alts: all('img[alt]').map((e) => clean(e.getAttribute('alt'), 60)).filter(Boolean).slice(0, 8),
+    acts: all('form').slice(0, 4).map((e) => clean(e.getAttribute('action'), 120)), links: links.length, dead: links.filter((l) => /^(?:|#|\/|javascript:.*)$/.test(l)).length, frames: document.querySelectorAll('iframe').length,
+    pw: vis.filter((i) => i.type === 'password').length, pwHidden: inputs.filter((i) => i.type === 'password').length - vis.filter((i) => i.type === 'password').length, secret: vis.filter((i) => i.matches(SECRET_FIELDS)).length,
+  }
+}
+let reads = 0
+let lastRead = ''
+let lastAnswer: PageAnswer | null = null
+/** The page checker's opinion. A page that keeps changing is read at most 20 times. */
+async function judge(host: string): Promise<PageAnswer | null> {
+  const now = JSON.stringify(readPage(host))
+  if (now === lastRead || reads >= 20) return lastAnswer
+  reads++
+  lastRead = now
+  try {
+    lastAnswer = ((await chrome.runtime.sendMessage({ type: 'pg-engine', items: [{ op: 'page', input: now }] })) as (PageAnswer | null)[] | undefined)?.[0] ?? null
+  } catch {
+    /* the extension was just updated */
+  }
+  return lastAnswer
+}
+
+let honest = false // a real site whose address only resembles a brand's
 async function pageChecks() {
   if (leaving || pinned.has(HOST)) return
   const v = pageVerdict
@@ -468,7 +519,9 @@ async function pageChecks() {
 
   // Suspicious domain + a live password/OTP field → escalate to a block. (Not for a mere likeness
   // to a site you visit: dgvcl.com and mgvcl.com are two real power companies.)
-  if (!stopped && v && v.level === 'suspicious' && secrets && !(learned(v.brand!) && v.signals.length === 1)) {
+  if (honest && v && !(await judge(host))?.honest) { honest = false; addressBar(v) } // it has changed its face
+  if (honest && v && secrets && !pageWarned) { pageWarned = true; return addressBar(v) } // honest or not, a password deserves a second look
+  if (!stopped && v && v.level === 'suspicious' && secrets && !honest && !(learned(v.brand!) && v.signals.length === 1)) {
     stopped = pageWarned = true
     return void (await block(v, { secrets: true }))
   }
@@ -511,7 +564,8 @@ async function pageChecks() {
 
   const p = await pretence(host, !!offi, v)
   if (offi && !p) return
-  if (p && (p.always || secrets || hidingSecrets())) {
+  // An article about a bank with a log-in box beside it is not a fake of that bank.
+  if (p && (p.always || secrets || hidingSecrets()) && !(p.mention && (await judge(host))?.ordinary)) {
     const b = p.brand
     if (!b) return warn('Don’t type your password here', 'This page is on a free website service, where anyone can put one up. A real sign-in is hardly ever there.')
     return warn(`This may not be ${b.name}`, p.host === 'shared' ? `Anyone can make a page on ${ANYONE[host]}, and this one uses ${b.name}’s name. Don’t trust its links or type anything.`
@@ -537,6 +591,14 @@ async function pageChecks() {
     } catch {
       /* bad URL */
     }
+  }
+
+  // Last, the page as a whole: does it read like the fakes we know? Never on a well-known site.
+  if (offi || (v?.signals[0]?.label === 'Well-known site' && !FREE.test(host)) || LOCAL.test(host)) return
+  const j = await judge(host)
+  if (j?.fake) {
+    return warn('Be careful on this page', j.asks === 2 ? `It looks like a fake sign-in page. Don’t type a password, code or card number here unless you are sure of ${registrable || host}.`
+      : `It looks like a scam page. Don’t type your details or follow its links unless you are sure of ${registrable || host}.`)
   }
 }
 
@@ -707,8 +769,16 @@ function teardown() {
   for (const id of [...pinned.keys()]) unpin(id)
   freeScroll()
   forgetLinks()
-  pageWarned = stopped = false
+  pageWarned = stopped = honest = false
   leaving = false
+}
+
+/** The yellow bar for a suspicious address. */
+function addressBar(v: Verdict) {
+  const b = v.brand
+  if (b && learned(b)) topBar('Check this address', `${v.host} looks like ${b.domain}, a site you visit often. Make sure it is the one you meant.`)
+  else if (b) topBar(`This may not be ${b.name}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
+  else topBar('Be careful on this site', `${v.homoglyphs.length ? 'Something about its address is suspicious.' : v.signals[0].detail} Don’t enter a password or card here.`)
 }
 
 // ── Orchestrate ──────────────────────────────────────────────────────────
@@ -738,17 +808,18 @@ async function run() {
   }
   const v = pageVerdict
 
+  // A name that merely resembles a brand's (aytm.com, uspsa.org) may be an honest site: that
+  // warning waits for the page, 3 seconds at most. Every other one comes at once.
+  const unsure = v?.level === 'suspicious' && !!v.brand && !learned(v.brand) && !v.homoglyphs.length && v.signals.filter((x) => x.weight > 0).length === 1
   if (v?.level === 'dangerous') void block(v)
-  else if (v?.level === 'suspicious') {
-    const b = v.brand
-    if (b && learned(b)) topBar('Check this address', `${v.host} looks like ${b.domain}, a site you visit often. Make sure it is the one you meant.`)
-    else if (b) topBar(`This may not be ${b.name}`, `The real address is ${b.domain}. Don’t enter a password or card here.`, b)
-    else topBar('Be careful on this site', `${v.homoglyphs.length ? 'Something about its address is suspicious.' : v.signals[0].detail} Don’t enter a password or card here.`)
-  }
+  else if (v?.level === 'suspicious' && !unsure) addressBar(v)
 
   // The rest reads the page itself. A page that never finishes loading is read anyway.
   if (document.readyState === 'loading') await new Promise<void>((r) => { document.addEventListener('DOMContentLoaded', () => r(), { once: true }); later(3000, r) })
   if (!(await isEnabled())) return // paused while the page was loading
+  honest = unsure && !!(await judge(own).catch(() => null))?.honest
+  if (honest) chrome.runtime.sendMessage({ type: 'pg-fine' }).catch(() => {})
+  else if (unsure) addressBar(v!)
 
   // Scan links and run page checks now and again as the page grows
   // (debounced — logins and fake windows often appear after a click). Attach

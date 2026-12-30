@@ -247,6 +247,7 @@ console.log('links in a message: all OK')
 
 // ── Sign-in pages: whose name is in the title? ──
 import { LOCAL, brandInTitle, pretends } from '../src/ext/signin'
+import { judgePage, ownName, type PageFacts } from '../src/algorithms/pageModel'
 for (const t of ['Online Booking | Patient sign in', 'General Ledger - Log in', 'Apple Valley School District - Parent login', 'Red Apple Orchard | Member login', 'Chase High School | Staff login',
   'Steam deck tips and tricks | Forum - Sign in', 'RBI Retail Direct | Reserve Bank of India', 'Login | Export-Import Bank of India', 'Small Industries Development Bank of India - Vendor Login',
   'Dr. Bhim Rao Ambedkar College - Student Login', 'Buy Inverter & UPS Online - Login', 'Sign in with Google | Zoho', 'Checkout - pay using Paytm', 'Discover the library - Sign in', 'Outlook', 'Outlook Web App', 'my sbi notes - sign in', 'Sign in', '']) {
@@ -290,3 +291,24 @@ for (const [host, title, want] of [
 if (says('x.sharepoint.com', 'OneDrive | ')?.includes('free') || says('facebook.github.io', 'Facebook | ', { official: true }) || says('popular.github.io', 'Telegram | ', { registrable: 'popular.github.io', wellKnown: true })?.includes('free')) throw new Error('a company at its own address, or a much visited site')
 { const t = performance.now(); says('x.webflow.io', '®'.repeat(500)); says('x.webflow.io', 'meta '.repeat(100)); if (performance.now() - t > 200) throw new Error('a title built to be slow') }
 console.log('what a page pretends to be: all OK')
+
+// Everyday words that are not a brand (v0.10): student projects on free hosts, mostly.
+for (const d of ['food-delivery-app.vercel.app', 'food-delivery-login.vercel.app', 'movie-ticket-booking-app.vercel.app', 'hotel-booking.netlify.app', 'twiggy-app.vercel.app', 'interact-app.vercel.app', 'gifthub.in', 'helped-india.com', 'qpay.mn', 'airbnb.tech', 'smallcloud.com', 'smartpark-ai-3ty.pages.dev', 'shoper-frontend.vercel.app', 'securityfederalbank.com', 'my-name-github-io-75n7.vercel.app', 'openair-project.github.io'])
+  if (analyze(d).level !== 'safe') throw new Error(`v0.10: ${d} is no fake of ${analyze(d).brand?.name}`)
+for (const [d, b] of Object.entries({ 'gooqle-maps-locatien.com': 'Google', 'shopee-sale.xyz': 'Shopee', 'federalbank-kyc.com': 'Federal Bank', 'openai-login.vercel.app': 'OpenAI', 'github-login.vercel.app': 'GitHub', 'teamsmlcrosoft.com': 'Microsoft', 'coyprightrules-lnstagram.com': 'Instagram', 'delhivery-tracking.xyz': 'Delhivery', 'dehlivery-track.xyz': 'Delhivery', 'booking-confirm.vercel.app': 'Booking.com', 'ledger-learn.pages.dev': 'Ledger' }))
+  if (analyze(d).level === 'safe' || analyze(d).brand?.name !== b) throw new Error(`v0.10: ${d} must be flagged as ${b}`)
+console.log('everyday words: all OK')
+
+// The page checker (v0.10)
+for (const [t, sld, want] of [['aytm | Agile consumer insights', 'aytm', true], ['ID Cards for Children – Santa Rosa County Tax Collector', 'srctc', true], ['Focus Gaming News | Latest', 'focusgn', true], ['United States Practical Shooting Association', 'uspsa', true], ['PayPal: log in', 'paypa1', false], ['Log in', 'aytm', false], ['Instagram', 'instamgram', false]] as const)
+  if (ownName(t, sld) !== want) throw new Error(`ownName(${t}, ${sld})`)
+const page = (host: string, title: string, o: Partial<PageFacts> = {}): PageFacts => ({ host, port: '', title, site: '', text: '', gen: '', icon: '', heads: [], buttons: [], fields: [], alts: [], acts: [], links: 0, dead: 0, frames: 0, pw: 0, pwHidden: 0, secret: 0, hosts: {}, ...o })
+const judged = (f: PageFacts) => judgePage(f, analyze(f.host))
+const form = { fields: ['email email Enter your email', 'password password Enter your password'], pw: 1, secret: 1, buttons: ['Login'], acts: [''], links: 6, icon: '/favicon.ico' }
+for (const f of [page('taskflow.vercel.app', 'TaskFlow | Login', { ...form, heads: ['Welcome back'], text: 'TaskFlow Welcome back Log in to manage your tasks Email Password Login Sign up' }),
+  page('greenvalleycollege.in', 'Student Login | Green Valley College', { ...form, heads: ['Student Login'], text: 'Green Valley College of Engineering Admissions Departments Library Student Login USN Password Login' })])
+  if (judged(f).fake) throw new Error(`page checker: ${f.host} is an ordinary page`)
+if (!judged(page('help-review-9921.click', 'Business Help Center | Privacy Policy', { heads: ['Privacy Center'], fields: ['text full_name Full name', 'email email Business email address', 'tel phone Phone number'], buttons: ['Submit'], text: 'We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. Submit an appeal within 24 hours or your account will be permanently disabled.' })).fake) throw new Error('page checker: a fake help centre')
+const aytm = page('aytm.com', 'aytm | Agile consumer insights for curious minds', { heads: ['Market research made easy'], text: 'Solutions Products Pricing Resources Customers', links: 20 })
+if (!judged(aytm).honest || judged({ ...aytm, title: 'Paytm | Log in' }).honest || judged({ ...aytm, title: 'aytm.com - aytm Resources and Information' }).honest || judged({ ...aytm, alts: ['Paytm'] }).honest) throw new Error('page checker: honest site with a similar name')
+console.log('page checker: all OK')

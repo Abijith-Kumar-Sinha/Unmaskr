@@ -59,9 +59,15 @@ ones. The jump comes from one wave of scams on one free host (`pages.dev`), whic
 change its names. A phishing site that names no brand and sits elsewhere is still nearly always
 missed: run Unmaskr beside Chrome's own protection, not instead of it.
 
-**Address and page together** (v0.9.0, `scripts/eval/pages.ts`), on saved pages from September to December 2025 that no rule was
-tuned on: **18.7 %** of 7,531 phishing pages (v0.8.2: 11.8 %) and 1 false warning on 8,655 genuine ones (5). The set also holds
-gambling sites, dead pages and fake shops, which are not Unmaskr's job.
+**Address and page together** (v0.10.0, `scripts/eval/judge.ts`), on saved pages of sites it never learned from:
+
+| | v0.10.0 | v0.9.0 |
+|---|---|---|
+| Phishing pages that ask for something or use a brand's name (4,898) | **82.2 %** | 42.5 % |
+| All pages labelled phishing, gambling and dead pages included (8,827) | 47.6 % | 25.5 % |
+| Genuine pages warned about: small sites, articles, student projects, free hosts (13,087) | **30** | 43 |
+
+The phishing pages date from 2024–2025; scams change, so expect less on new ones.
 
 **Lookalikes and false warnings** (v0.7, `scripts/eval/bench.ts`). Its "older phishing" is a public
 list of which most entries turned out to be over a year old:
@@ -100,7 +106,8 @@ The engine is a 4-stage pipeline, implemented as pure framework-free TypeScript,
 **Extension layers**
 - `background.ts` — service worker: runs the detection engine **once for the whole browser** (tabs and the popup ask it in batches), moves a dangerous tab to `blocked.html`, sets the badge, and learns the sites you open if you turned that on. The 100k popular-sites list ships as `popular.txt` and is loaded at startup (kept out of the script so the worker starts in ~0.1 s); verdicts are cached across tabs.
 - `blocked.ts` — the red warning page. It is the extension's own page, so the fake can't cover, change or remove it. Go to the real site, go back, "I already typed something here", or open it anyway (this tab and site only).
-- `content.ts` — lightweight (~42 KB, no engine inside): yellow bar, link labels, and page checks: a login page that names a brand it isn't (`signin.ts`), fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages. It also holds a tamper-resistant block screen for private windows, where Chrome does not allow the move.
+- `content.ts` — lightweight (~63 KB, no engine inside): yellow bar, link labels, and page checks: a login page that names a brand it isn't (`signin.ts`), fake "browser-in-the-browser" sign-in windows, link text that shows a brand's address but goes elsewhere, and blob:/data: login pages. It also holds a tamper-resistant block screen for private windows, where Chrome does not allow the move.
+- `../algorithms/pageModel.ts` — the page checker: does an unknown site's page read like a fake? A small linear model learned by `scripts/ml/page-train.py`, run in the background worker.
 - `links.ts` — finds the addresses in a pasted message and unwraps redirect links.
 - `help.ts` — what to do now, by country (India, US, UK, Canada, Australia, Singapore, UAE, or anywhere else).
 - `unmask.ts` — the "unmask" screen shared by the block screen and the popup: it first shows the address the fake wants you to read, then the false letters fall off and show what is really there. Text is drawn as shapes (`letters.ts`, made by `scripts/make-letters.py`) so a page cannot swap the font of a warning.

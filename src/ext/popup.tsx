@@ -13,6 +13,12 @@ import './popup.css'
 
 const openHelp = () => void chrome.tabs.create({ url: 'help.html' })
 
+const SUPPORT = 'unmaskr.support@gmail.com'
+/** Opens the person's own mail app with the site's name filled in (never the page's full
+ *  address). They see all of it, and nothing leaves unless they press send. */
+const mistake = (host: string, said: string) => `mailto:${SUPPORT}?subject=${encodeURIComponent('Unmaskr got something wrong')}&body=${encodeURIComponent(
+  `Website: ${host}\nUnmaskr said: ${said}\nVersion: ${chrome.runtime.getManifest().version}\n\nWhat went wrong?\n`)}`
+
 // One checked address, and how many there were in the pasted message.
 interface Answer { v: Verdict; official: string | null; ml: MLVerdict | null; hidden: boolean; n: number }
 const badness = (a: Answer) => (a.v.level === 'dangerous' ? 3000 : a.v.level === 'suspicious' ? 2000 : a.hidden ? 1000 : ANYONE[a.v.host] ? 500 : a.official || /^(?:bank|gov|nic)\.in$/.test(a.v.tld) ? -100 : 0) + a.v.score
@@ -50,6 +56,8 @@ function Popup() {
   const [allow, setAllow] = useState<string[]>([])
   const [ready, setReady] = useState(false)
   const [warned, setWarned] = useState(false) // the page has our yellow bar
+  const [fine, setFine] = useState(false) // its address resembles a brand's, but the page was read and is a site of its own
+  const [told, setTold] = useState(false)
 
   useEffect(() => {
     ;(async () => {
@@ -61,6 +69,7 @@ function Popup() {
         if (tab?.url) {
           const u = new URL(tab.url)
           setWarned((await chrome.action.getBadgeText({ tabId: tab.id })) === '!') // first, or 'Nothing suspicious' could show for a moment
+          setFine((await chrome.storage.session.get('fine:' + tab.id))['fine:' + tab.id] === u.hostname)
           if (u.protocol === 'http:' || u.protocol === 'https:') setTabHost(u.hostname)
         } else if (tab?.id) {
           // Chrome doesn't tell us the address of our own warning page: ask what it stopped.
@@ -109,6 +118,7 @@ function Popup() {
   const v = a?.v
   const allowed = !!v && allowSet.has(v.registrable)
   const onPage = warned && pasted === null && !allowed && v?.level === 'safe'
+  const ownSite = fine && !warned && pasted === null && v?.level === 'suspicious'
   return (
     <div>
       <header className="hd">
@@ -120,7 +130,7 @@ function Popup() {
 
       {!enabled && <p className="paused">Paused. Websites are not being checked.</p>}
 
-      {a && v ? <Stage a={a} allowed={allowed} onPage={onPage} /> : a === null ? (
+      {a && v ? <Stage a={a} allowed={allowed} onPage={onPage} ownSite={ownSite} /> : a === null ? (
         <div className="empty">
           <h1>No link in this message</h1>
           <p>Unmaskr can only check website links. Don’t call a number or send money just because a message says so.</p>
@@ -134,7 +144,7 @@ function Popup() {
 
       {a && a.n > 1 && <p className="count">{a.n} links checked.{v!.level !== 'safe' || a.hidden ? ' This is the worst one.' : ''}</p>}
 
-      {v && (v.level !== 'safe' || allowed || onPage) && (
+      {v && !ownSite && (v.level !== 'safe' || allowed || onPage) && (
         <div className="fp">
           {/* A disguised domain can't be allowlisted (one mis-click must not
               whitelist pаypal.com forever). An old entry can still be undone. */}
@@ -200,16 +210,21 @@ function Popup() {
         <p><button className="link" onClick={() => void clearHistory().then(() => { setLearned(0); setStats({ scanned: 0, blocked: 0 }); setRecent([]) })}>Clear my history</button></p>
         <p className="muted">Unmaskr can make mistakes. Always check the address bar before you enter a password or pay.</p>
       </details>
+      <p className="tell">
+        Missed a fake, or warned about a good site? <a className="link" target="_blank" onClick={() => setTold(true)}
+          href={mistake(v?.host ?? '', !v ? 'nothing' : allowed ? 'marked as safe' : ownSite ? 'an ordinary site' : onPage ? 'be careful (page)' : `${v.level} (${v.score})`)}>Tell us</a>
+        {told && <span> If no email opened, write to {SUPPORT}.</span>}
+      </p>
     </div>
   )
 }
 
-function Stage({ a: { v, official, hidden }, allowed, onPage }: { a: Answer; allowed: boolean; onPage: boolean }) {
+function Stage({ a: { v, official, hidden }, allowed, onPage, ownSite }: { a: Answer; allowed: boolean; onPage: boolean; ownSite: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   // Replay only when the answer changes, not when a setting does.
-  const key = [v.host, v.level, v.score, official, allowed, hidden, onPage].join('|')
+  const key = [v.host, v.level, v.score, official, allowed, hidden, onPage, ownSite].join('|')
   useEffect(() => {
-    const fake = v.level !== 'safe' && v.brand
+    const fake = v.level !== 'safe' && v.brand && !ownSite
     const segs = fake ? segments(v.host, v.brand) : segments(v.host, null)
     const s: Screen = { host: v.host, segs, letters: LETTERS, tone: 'plain', title: '', note: [] }
     if (fake) {
@@ -223,7 +238,8 @@ function Stage({ a: { v, official, hidden }, allowed, onPage }: { a: Answer; all
           run: () => { chrome.tabs.update({ url: `https://${b.home ?? b.domain}/` }).then(() => window.close(), () => {}) },
         },
       })
-    } else if (v.level !== 'safe') Object.assign(s, { tone: v.level === 'dangerous' ? 'red' : 'amber', title: v.level === 'dangerous' ? 'This site is not what it seems' : 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
+    } else if (ownSite) Object.assign(s, { title: `This is not ${v.brand!.name}`, note: ['The address looks similar, but the page goes by its own name and looks like an ordinary site.'] })
+    else if (v.level !== 'safe') Object.assign(s, { tone: v.level === 'dangerous' ? 'red' : 'amber', title: v.level === 'dangerous' ? 'This site is not what it seems' : 'Be careful with this address', note: [v.signals[0]?.detail ?? ''] })
     else if (onPage) Object.assign(s, { tone: 'amber', title: 'Be careful on this page', note: ['Its address isn’t a known copy, but something on the page looks fake. Read the yellow bar before you type anything.'] })
     else if (hidden) Object.assign(s, { title: 'This short link hides where it goes', note: ['The real address shows only after it opens. Unmaskr checks that page too. If you don’t know who sent it, don’t open it.'] })
     else if (ANYONE[v.host]) Object.assign(s, { title: 'Anyone can make a page here', note: [`The address belongs to ${ANYONE[v.host]}, but it doesn’t say who wrote this page. Never type an OTP, PIN, password or card number into it.`] })

@@ -47,6 +47,9 @@ def facts(row):
             try: h = urlsplit(urljoin(url, v)).hostname
             except ValueError: continue
             if h and h != host: hosts.setdefault(tag, {}); hosts[tag][h] = hosts[tag].get(h, 0) + 1
+    links = [e.get('href') or '' for e in doc.iter('a')]
+    acts = [f.get('action') or '' for f in doc.iter('form')]
+    gen = first('//meta[translate(@name,"GENERATOR","generator")="generator"]/@content')
     for e in doc.xpath('//script|//style|//noscript|//template'): e.drop_tree()
     body = doc.find('body')
     text = clean(' '.join(body.itertext()) if body is not None else '', 1500)
@@ -56,10 +59,11 @@ def facts(row):
         'secret': sum(bool(secret(i)) for i in vis), 'fields': [clean(' '.join(filter(None, (typ(i), i.get('name'), i.get('placeholder')))), 60) for i in vis][:12],
         'heads': [clean(' '.join(e.itertext()), 120) for e in doc.xpath('//h1|//h2')][:6], 'buttons': [clean(' '.join(e.itertext()) or e.get('value'), 40) for e in doc.xpath('//button|//input[@type="submit"]')][:6],
         'alts': [clean(a, 60) for a in doc.xpath('//img/@alt') if a.strip()][:8], 'icon': clean(first('//link[contains(@rel,"icon")]/@href'), 200),
+        'links': len(links), 'dead': sum(l.strip() in ('', '#', '/') or l.lower().startswith('javascript:') for l in links), 'acts': [clean(a, 120) for a in acts][:4], 'gen': clean(gen, 40),
         'frames': len(doc.xpath('//iframe')), 'hosts': {k: dict(sorted(v.items(), key=lambda x: -x[1])[:8]) for k, v in hosts.items()}, 'size': len(src), 'text': text}
 
 def main():
-    with ProcessPoolExecutor(5) as pool:
+    with ProcessPoolExecutor(4) as pool:
         for f in sys.argv[1:]:
             n = 0
             with open(f.replace('.parquet', '.jsonl'), 'w', encoding='utf-8') as o:
