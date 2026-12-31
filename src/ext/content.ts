@@ -609,8 +609,10 @@ async function pageChecks() {
   }
 
   // Last, the page as a whole: does it read like the fakes we know? Never on a well-known site.
-  if (offi || (v?.signals[0]?.label === 'Well-known site' && !FREE.test(host)) || LOCAL.test(host)) return
-  const j = await judge(host)
+  // (Demo build only: '#unmaskr-page=<host>' has a practice page on this computer judged as if it were on that host.)
+  const as = __PG_DEMO__ && LOCAL.test(host) ? /^#unmaskr-page=([\w.-]{1,253})$/.exec(location.hash)?.[1] ?? host : host
+  if (offi || (v?.signals[0]?.label === 'Well-known site' && !FREE.test(host)) || LOCAL.test(as)) return
+  const j = await judge(as)
   if (j?.fake) {
     return warn('Be careful on this page', j.asks === 2 ? `It looks like a fake sign-in page. Don’t type a password, code or card number here unless you are sure of ${registrable || host}.`
       : `It looks like a scam page. Don’t type your details or follow its links unless you are sure of ${registrable || host}.`)
