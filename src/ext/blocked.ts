@@ -25,14 +25,15 @@ const send = (msg: object) => chrome.runtime.sendMessage(msg).catch(() => null)
 // History is [page before, dangerous page, this page]. If there was no page before
 // (a link that opened its own tab), the worker closes the tab or shows a new-tab page.
 let ours = false // leaving through one of our own buttons
+let back = false // and that button is 'Go back'
 let going = false // the browser has started to leave
 addEventListener('beforeunload', () => (going = true))
 const goBack = () => {
   if (going) return
-  ours = true
-  // Pressed again for the same page: the one before it is a 'you are being redirected' page. Go one further.
-  const n = sessionStorage.at === url ? +sessionStorage.n + 1 : 2
-  Object.assign(sessionStorage, { at: url, n })
+  ours = back = true
+  // Sent straight back here by the page before ('you are being redirected'): go one further each time.
+  const n = q.has('b') ? (+sessionStorage.n || 2) + 1 : 2
+  sessionStorage.n = String(n)
   history.go(-n)
   setTimeout(() => going || send({ type: 'pg-leave' }), 600) // nothing to go back to (a slow page is not nothing)
 }
@@ -56,12 +57,12 @@ async function main() {
   stage.tabIndex = -1
   document.head.append(Object.assign(el('style'), { textContent: STAGE_CSS }))
   document.body.append(stage)
-  const back = { label: 'Go back', run: goBack }
+  const goBackLink = { label: 'Go back', run: goBack }
   unmask(stage, {
     host: v?.host || host, segs, title: w.title, note: w.note, tone: 'red', letters: LETTERS,
-    go: w.real ? { label: `Go to the real ${w.real.name}`, run: () => { ours = true; location.assign(`https://${w.real!.home ?? w.real!.domain}/`) }, opens: w.real.domain } : back,
+    go: w.real ? { label: `Go to the real ${w.real.name}`, run: () => { ours = true; location.assign(`https://${w.real!.home ?? w.real!.domain}/`) }, opens: w.real.domain } : goBackLink,
     links: [
-      ...(w.real ? [back] : []),
+      ...(w.real ? [goBackLink] : []),
       { label: 'I already typed something here', run: () => window.open('help.html') },
       { label: 'Open it anyway', run: () => void send({ type: 'pg-anyway', url, host }).then(goOn) },
     ],
@@ -76,6 +77,6 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (changes['pg_allow']) void send({ type: 'pg-engine', items: [{ op: 'allowed', input: host }] }).then((r) => { if ((r as boolean[] | null)?.[0]) goOn() })
 })
 // Tells the worker the browser's own Back button may be next (see leave() there).
-addEventListener('pagehide', () => void send({ type: 'pg-hid', url: ours ? '' : url }))
-addEventListener('pageshow', () => { ours = going = false; void send({ type: 'pg-shown', url, host }) })
+addEventListener('pagehide', () => void send({ type: 'pg-hid', url: ours ? '' : url, back: back ? url : '' }))
+addEventListener('pageshow', () => { ours = going = back = false; void send({ type: 'pg-shown', url, host }) })
 void main()

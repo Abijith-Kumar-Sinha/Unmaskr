@@ -619,6 +619,12 @@ async function pageChecks() {
   }
 }
 
+// Clicked or typed on since it was last shown? Then a fake that comes next was opened by hand ('Go back' in blocked.ts).
+let used = false
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, (e) => { used ||= e.isTrusted }, true)
+addEventListener('pageshow', () => { used = false })
+addEventListener('pagehide', () => { if (used) try { chrome.runtime.sendMessage({ type: 'pg-used' }).catch(() => {}) } catch { /* the extension was just updated */ } })
+
 // ── 4. In-page link scanning ─────────────────────────────────────────────
 function ensureLinkStyle() {
   if (document.getElementById('pg-link-style')) return

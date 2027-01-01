@@ -65,7 +65,8 @@ const leave = (tabId: number, url: string, host: string, brand: string, score: n
   let tab = await chrome.tabs.get(tabId)
   // Our pages can't open in a private window, and nothing about one is ever written down.
   if (tab.incognito) return 'draw'
-  const last = await session<{ url: string; at: 'leaving' | 'hid'; t: number }>(tabKey(tabId))
+  const last = await session<{ url: string; at: 'leaving' | 'hid'; t: number; back?: string }>(tabKey(tabId))
+  const bounced = last?.back === url && Date.now() - last.t < 10_000 // 'Go back' led to a page that sent the tab here again
   if (last?.url === url) {
     const ago = Date.now() - last.t
     if (last.at === 'leaving' && ago < 3000) return 'left' // the same page, reported twice
@@ -90,6 +91,7 @@ const leave = (tabId: number, url: string, host: string, brand: string, score: n
   if (__PG_DEMO__ && parseHost(host).host !== parseHost(hostFromUrl(url) ?? '').host) q.set('h', host) // the demo hook
   if (o.secrets) q.set('s', '1')
   if (o.hiding) q.set('c', '1')
+  if (bounced) q.set('b', '1')
   const go = () => chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') + '#' + q })
   try {
     await go().catch(go)
@@ -223,6 +225,16 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === 'pg-help' && sender.id === chrome.runtime.id) chrome.tabs.create({ url: chrome.runtime.getURL('help.html') }).catch(() => {})
 })
 
+// The person used the page that 'Go back' led to, so the next one was their own choice: not a bounce.
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  const id = sender.tab?.id
+  if (msg?.type !== 'pg-used' || sender.id !== chrome.runtime.id || id == null) return
+  void oneAtATime(async () => {
+    const last = await session<{ back?: string }>(tabKey(id))
+    if (last?.back) await chrome.storage.session.set({ [tabKey(id)]: { ...last, back: '' } })
+  })
+})
+
 // Messages from our own warning page (blocked.ts).
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const tab = sender.tab
@@ -237,7 +249,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     showBlocked(tabId)
     void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, host: msg.host, at: 'leaving', t: Date.now() } }))
   }
-  if (msg?.type === 'pg-hid') void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, at: 'hid', t: Date.now() } }))
+  if (msg?.type === 'pg-hid') void oneAtATime(() => chrome.storage.session.set({ [tabKey(tabId)]: { url: msg.url, back: msg.back, at: 'hid', t: Date.now() } }))
   // 'Go back' with nothing to go back to: a link that opened its own tab.
   if (msg?.type === 'pg-leave') void (tab.openerTabId != null ? chrome.tabs.remove(tabId) : chrome.tabs.update(tabId, { url: 'chrome://newtab/' })).catch(() => {})
 })

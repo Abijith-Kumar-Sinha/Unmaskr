@@ -57,6 +57,10 @@ PAGES = {
 const add = () => document.body.replaceChildren(...Array.from({length: 3000}, () => Object.assign(document.createElement('a'), {textContent: 'x ', href: 'http://' + Array.from({length: 40}, r).join('-') + '.pages.dev/'})))
 onload = () => { add(); setInterval(add, 1500) }</script><body>""",
     "/typed": '<!doctype html><title>x</title><div style="position:fixed"><input id="t"><input id="p" type="password"><iframe src="/frame"></iframe></div>',
+    "/two-links": '<!doctype html><title>Inbox</title><a id="again" href="http://secure-paypal.icu/a">Your parcel</a>',
+    "/bounce-clicked": '<!doctype html><title>Offer</title><a id="again" href="http://secure-paypal.icu/d" onclick="sessionStorage.on = 1">Claim</a><script>addEventListener("pageshow", () => sessionStorage.on && setTimeout(() => location.href = "http://secure-paypal.icu/d", 150))</script>',
+    "/bounce-now": '<!doctype html><title>One moment</title><script>addEventListener("pageshow", () => setTimeout(() => location.href = "http://secure-paypal.icu/b", 150))</script>',
+    "/bounce-later": '<!doctype html><title>One moment</title><script>addEventListener("pageshow", () => setTimeout(() => location.href = "http://secure-paypal.icu/c", 2600))</script>',
     "/appeal": '<!doctype html><title>Business Help Center | Privacy Policy</title><h1>Privacy Center</h1><img alt="warning icon" src="/i.png"><p>We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. If you believe this is a mistake, submit an appeal within 24 hours or your account will be permanently disabled.</p><form action="send.php"><input name="full_name" placeholder="Full name"><input type="email" name="email" placeholder="Business email address"><input type="tel" name="phone" placeholder="Phone number"><button>Submit</button></form>',
     "/appeal-form": '<!doctype html><title>Business Help Center | Privacy Policy</title><h1>Privacy Center</h1><p>We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. If you believe this is a mistake, submit within 24 hours or your account will be permanently disabled.</p><form action="send.php"><input name="getAttribute" placeholder="Full name"><input type="email" name="checkVisibility" placeholder="Business email address"><input type="tel" name="parentElement" placeholder="Phone number"><button>Submit</button></form>',
     "/stuffed": '<!doctype html><title>Business Help Center | Privacy Policy</title><h1>Privacy Center</h1><div style="opacity:0">' + "Green Valley College admissions departments library placements alumni events research. " * 30 + '</div><p>We have scheduled the removal of your page. Your account has been restricted because it goes against our Community Standards. If you believe this is a mistake, submit an appeal within 24 hours or your account will be permanently disabled.</p><form><input name="n" placeholder="Full name"><input type="email" name="email" placeholder="Business email address"><button>Submit</button></form>' + "".join(f'<img src="http://{"a." * 120}h{i}.com/">' for i in range(500)),
@@ -158,7 +162,8 @@ def main():
             try: return page.evaluate(SEEN)
             except Exception: return ""                     # moving between pages
 
-        for url, want in CASES.items():
+        # --cases and --rest are the two halves, to run side by side
+        for url, want in ({} if "--rest" in sys.argv else CASES).items():
             open_(url); t = time.time()
             if want == "block": until(stopped)
             elif want == "bar": until(seen)
@@ -167,12 +172,28 @@ def main():
             got = "block" if stopped() else "bar" if seen() else None
             say(got == want and bool(badge) == bool(want), f"{url:46} want={want} badge={badge!r} {ms} ms  {seen()[:80] if got == 'bar' else page.title() if got else ''}")
 
+        if "--cases" in sys.argv: ctx.close(); print("ALL OK" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))
         # The warning page: go back, open it anyway (this tab and site only), the real site, help
         page.goto("http://wikipedia.org/"); open_("http://secure-paypal.xyz/a"); until(stopped)
         page.get_by_text("Go back", exact=True).click(); say(until(lambda: "wikipedia" in page.url), "'Go back' ->", page.url)
         open_("http://secure-paypal.xyz/a"); until(stopped); page.get_by_text("Open it anyway").click()
         say(until(lambda: page.url == "http://secure-paypal.xyz/a"), "'Open it anyway' ->", page.url)
         page.goto("http://secure-paypal.xyz/b"); page.wait_for_timeout(900); say(not stopped() and not seen(), "…and it stays open in this tab")
+        # 'Go back' always lands on the page the fake was opened from, however often the same one is opened...
+        pg = ctx.new_page(); at = lambda: STOPPED in pg.url
+        pg.goto("http://wikipedia.org/start"); pg.goto("http://some-inbox.com/two-links")
+        for i in range(3):
+            pg.click("#again"); until(at); pg.get_by_text("Go back", exact=True).click()
+            say(until(lambda: "two-links" in pg.url, 3) and (pg.wait_for_timeout(400) or "two-links" in pg.url), f"same fake opened again ({i + 1}), 'Go back' ->", pg.url)
+        # ...but a page that only sends you on to the fake is passed over the second time.
+        for wait in ("now", "later", "clicked"):
+            pg.goto("http://wikipedia.org/start"); open_(f"http://some-inbox.com/bounce-{wait}", pg)
+            if wait == "clicked": pg.click("#again")
+            until(at)
+            pg.get_by_text("Go back", exact=True).click(); pg.wait_for_timeout(700); until(at); pg.wait_for_timeout(300)
+            pg.get_by_text("Go back", exact=True).click()
+            say(until(lambda: "wikipedia" in pg.url), f"a page that redirects to the fake ({wait}) is passed over ->", pg.url)
+        pg.close()
         other = ctx.new_page(); open_("http://secure-paypal.xyz/b", other); other.wait_for_timeout(900)
         say(STOPPED in other.url, "…but not in another tab"); other.close()
         open_("http://xn--pypal-4ve.com/"); until(stopped); page.locator("button.go").click()
