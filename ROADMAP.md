@@ -7,7 +7,7 @@ item. Ratings are relative to a solo student project.
 a possible paper, or real users.
 **Difficulty:** Easy (hours) · Medium (a day-ish) · Hard (days–weeks).
 
-**Current state (2026-12-30, v0.10.0):** 178 brands. A page checker learned from saved pages: on sites it never saw, it and the address check
+**Current state (2027-01-02, v0.10.1: warnings no longer wait for a sleeping worker, and 'Go back' is fixed):** 178 brands. A page checker learned from saved pages: on sites it never saw, it and the address check
 warn about 82.2 % of phishing pages that ask for something or use a brand's name (v0.9.0: 42.5 %) and 30 of 13,087 genuine ones (43). Of phishing sites first reported in the last 60
 days, the address check catches 57.7 % (OpenPhish; v0.8.0: 6.6 %) and 24.8 % (PhishTank; 14.8 %), most of
 the gain from one wave on `pages.dev`. False warnings on 180,000 ordinary sites: 0.093 % (v0.7). A clear fake is moved to the extension's own warning page; the popup reads a whole pasted

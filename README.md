@@ -38,7 +38,7 @@ Delivered as a browser extension that stays quiet on ordinary sites, moves the t
 - Explainable: every point in the score traces to a named signal.
 
 **Development**
-- Node.js 18+ and a Chromium browser (Chrome/Edge/Brave).
+- Node.js 18+ and a Chromium browser, version 130 or later (Chrome/Edge/Brave).
 
 ---
 
@@ -153,6 +153,7 @@ unmaskr/
 │   ├── main.tsx, index.css
 ├── scripts/                   # test harnesses (test.ts) + data generators (gen-psl.mjs, gen-confusables.mjs)
 │   ├── e2e.py                 # browser test: loads the extension in Chromium, checks real verdicts
+│   ├── wake.mjs               # browser test: does it still answer after Chrome put it to sleep?
 │   └── eval/                  # real-data evaluation: bench.ts (dev/test benchmark), pagecrawl.py, paper.ts
 ├── icons/                     # extension icons (16/48/128)
 ├── build-ext.mjs             # esbuild bundler -> extension-dist/
@@ -185,6 +186,7 @@ npm run build:ext        # dev build -> extension-dist/ (keeps the #unmaskr-test
 npm run build:ext:store  # publishable build -> extension-dist/ (demo hook stripped)
 npm run dev              # web demo (dev sandbox)
 python scripts/e2e.py    # browser test on the dev build (needs playwright)
+node scripts/wake.mjs    # the same build after a 30-second sleep (add --page for a fake page)
 ```
 
 ---

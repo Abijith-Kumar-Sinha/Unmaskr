@@ -47,6 +47,30 @@ const within = (t: EventTarget | null, what: string): boolean => {
 }
 
 // ── Engine RPC (background.ts answers 'pg-engine') ──────────────────────
+// Chrome puts the worker to sleep after 30 s and wakes it at its lowest priority. On some computers
+// it then waits a minute for its turn, with no warning meanwhile. A frame of ours on a visible page
+// lifts that priority, as opening the popup does. It is empty, unseen, and gone with the answer.
+async function call(msg: object): Promise<unknown> {
+  const host = document.createElement('div')
+  let done = false
+  later(500, () => {
+    if (done) return
+    const frame = document.createElement('iframe')
+    frame.src = chrome.runtime.getURL('wake.html')
+    frame.tabIndex = -1
+    host.ariaHidden = 'true'
+    host.style.cssText = 'all:initial;position:fixed;left:0;top:0;width:1px;height:1px;opacity:.01;pointer-events:none'
+    frame.style.cssText = 'width:1px;height:1px;border:0'
+    host.attachShadow({ mode: 'closed' }).append(frame)
+    document.documentElement?.append(host)
+  })
+  try {
+    return await chrome.runtime.sendMessage(msg)
+  } finally {
+    done = true
+    host.remove()
+  }
+}
 type Op = 'page' | 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
 async function ask(reqs: Req[]): Promise<unknown[]> {
@@ -56,7 +80,7 @@ async function ask(reqs: Req[]): Promise<unknown[]> {
     const batch = missing.slice(i, i + 400)
     let res: unknown[] = []
     try {
-      res = ((await chrome.runtime.sendMessage({ type: 'pg-engine', items: batch })) as unknown[] | undefined) ?? []
+      res = ((await call({ type: 'pg-engine', items: batch })) as unknown[] | undefined) ?? []
     } catch {
       /* worker restarting / extension reloaded: answer as unknown */
     }
@@ -225,7 +249,7 @@ async function block(v: Verdict, o: { secrets?: boolean; hiding?: boolean } = {}
   leaving = true
   let answer: string | null = null
   try {
-    answer = await chrome.runtime.sendMessage({ type: 'pg-block', host: v.host, ...o })
+    answer = (await call({ type: 'pg-block', host: v.host, ...o })) as string | null
   } catch {
     /* the extension was just updated: warn here */
   }
@@ -515,7 +539,7 @@ async function judge(host: string): Promise<PageAnswer | null> {
     if (now === lastRead) return lastAnswer
     lastRead = now
     lastAnswer = null
-    lastAnswer = ((await chrome.runtime.sendMessage({ type: 'pg-engine', items: [{ op: 'page', input: now }] })) as (PageAnswer | null)[] | undefined)?.[0] ?? null
+    lastAnswer = ((await call({ type: 'pg-engine', items: [{ op: 'page', input: now }] })) as (PageAnswer | null)[] | undefined)?.[0] ?? null
   } catch {
     lastRead = '' // the extension was just updated, or the page got in the way: try again next time
     lastAnswer = null

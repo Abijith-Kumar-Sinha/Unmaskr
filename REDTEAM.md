@@ -352,3 +352,11 @@ npm run build:ext                       # dev build (demo hook) → extension-di
 | RT-73 | A form with a field called `getAttribute` stopped the page from being read, so it got no warning; and after 20 changes the last opinion was kept for good | Read through the browser's own functions; a page that can't be read is excused nothing; a changed page is always read again |
 | RT-74 | Honest text hidden inside a fake could make it read as ordinary | Only what is visible counts, and a page that shows the brand's heading, logo or pictures is never excused |
 | RT-75 | Hundreds of very long image addresses made the page too big to judge, so it got no warning | At most eight addresses of a kind are sent, as in training |
+
+**v0.10.1, found while using it.**
+
+| ID | Problem | Fix |
+|---|---|---|
+| RT-76 | Chrome puts the extension's worker to sleep after 30 s and wakes it at its lowest priority. On one laptop it then got almost no processor time, so no warning came until the popup was opened. The browser tests keep the worker awake and never saw it | If no answer comes within half a second, the page briefly holds an empty, unseen frame of ours, which lifts that priority. In `scripts/wake.mjs` the answer comes after 0.4 to 1.2 s |
+| RT-77 | That frame needs a file web pages may load, which could tell a scam page that Unmaskr is installed | The file answers only to an address Chrome changes every session (`use_dynamic_url`), so it can't be looked up; this is why Chrome 130 is now the minimum. Checked on 130, 136 and 151. A page can still notice that a small element was added |
+| RT-78 | Opening the same fake twice made the second 'Go back' go one page too far | It goes further only when the page before sent the tab straight back without being clicked or typed on |

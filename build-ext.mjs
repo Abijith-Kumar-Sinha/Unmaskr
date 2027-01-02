@@ -50,7 +50,7 @@ if (popList.split('\n').length < 50000) throw new Error('popular list did not pa
 writeFileSync(`${OUT}/popular.txt`, popList)
 
 cpSync('src/ext/manifest.json', `${OUT}/manifest.json`)
-for (const f of ['popup.html', 'blocked.html', 'help.html']) cpSync(`src/ext/${f}`, `${OUT}/${f}`)
+for (const f of ['popup.html', 'blocked.html', 'help.html', 'wake.html']) cpSync(`src/ext/${f}`, `${OUT}/${f}`)
 cpSync('src/ext/fonts/OFL.txt', `${OUT}/OFL.txt`)
 cpSync('icons', `${OUT}/icons`, { recursive: true })
 
