@@ -71,6 +71,21 @@ async function call(msg: object): Promise<unknown> {
     host.remove()
   }
 }
+// Better still, don't let it fall asleep while a page is on screen: any message starts its 30 s again.
+function awake() {
+  try {
+    if (document.visibilityState === 'visible') chrome.runtime.sendMessage({ type: 'pg-awake' }).catch(() => {})
+    later(20_000, awake)
+  } catch {
+    /* the extension was just updated: this copy of the script is done */
+  }
+}
+if (window.top === window.self) {
+  later(20_000, awake)
+  // Back from another tab or app: it may have slept meanwhile, so wake it before it is needed.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void call({ type: 'pg-awake' }).catch(() => {}) })
+}
+
 type Op = 'page' | 'plain' | 'analyze' | 'official' | 'oauth' | 'allowed' | 'letters'
 interface Req { op: Op; input: string }
 async function ask(reqs: Req[]): Promise<unknown[]> {

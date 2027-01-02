@@ -1,6 +1,8 @@
 // Does Unmaskr still answer after Chrome has put its worker to sleep (about 30 s)? And can a web page
 // find Unmaskr through wake.html? Playwright keeps the worker awake, so e2e.py can't see the first.
-// Usage: node scripts/wake.mjs [chrome.exe] [extension folder] [--link | --page] [--nosleep]
+// Usage: node scripts/wake.mjs [chrome.exe] [extension folder] [--link | --page] [--away] [--nosleep] [--busy]
+// --busy keeps one core busy from the click on. Start it pinned to one core, so that the browser has to
+// share it, and the worker's low priority shows every time:  start /affinity 400 /b /wait node scripts/wake.mjs --busy
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
 import { mkdtempSync, readdirSync } from 'node:fs'
@@ -12,7 +14,7 @@ const chrome = paths[0] ?? join(PW, readdirSync(PW).filter((d) => /^chromium-\d/
 const ext = resolve(paths[1] ?? 'extension-dist')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return Date.now() - t; await sleep(50) } return null }
-let bad = 0
+let bad = 0, busy = null
 const say = (ok, ...what) => { bad += !ok; console.log(ok ? 'ok  ' : 'FAIL', ...what) }
 
 const LINK = '<a href="https://hdfcbank-kyc.xyz/">hdfcbank-kyc.xyz</a>'
@@ -38,16 +40,21 @@ try {
   say(seen === '', 'a web page cannot find Unmaskr by its fixed address', seen)
   const kids = () => run('document.documentElement.children.length'), before = await kids()
   if (!args.includes('--nosleep')) {
-    say((await until(async () => !(await workers()).length, 45000)) !== null, 'the worker fell asleep')
+    const away = args.includes('--away') // another tab is in front meanwhile
+    if (away) { await json('new?about:blank', 'PUT'); await sleep(300); say((await run('document.visibilityState')) === 'hidden', 'another tab is in front') }
+    const slept = await until(async () => !(await workers()).length, 40000)
+    console.log(`    after 40 s with the page ${away ? 'hidden' : 'on screen'} the worker`, slept === null ? 'is still awake' : 'is asleep')
+    if (args.includes('--busy')) { busy = spawn(process.execPath, ['-e', 'const t = Date.now(); while (Date.now() - t < 25000);'], { stdio: 'ignore' }); await sleep(700) }
+    if (away) { await fetch(`http://127.0.0.1:${port}/json/activate/${tab.id}`); await sleep(1500) } // a moment to look at the page
     if (!args.includes('--page')) {
       await run(`document.getElementById('late').innerHTML = '${LINK.replace('kyc', 'help').replace('kyc', 'help')}'`)
-      const ms = await until(async () => (await marks()) >= 2, 8000); say(ms !== null && ms < 4000, 'a new link is marked after the sleep:', ms ?? 'never', 'ms')
+      const ms = await until(async () => (await marks()) >= 2, 20000); say(ms !== null && ms < 4000, 'a new link is marked after the sleep:', ms ?? 'never', 'ms')
       await sleep(300); say((await kids()) === before, 'our frame is gone again')
     } else {
       await send('Page.navigate', { url: home + '?2#unmaskr-test=hdfcbank-kyc.xyz' })
-      const ms = await until(async () => (await url()).includes('blocked.html'), 8000); say(ms !== null && ms < 4000, 'a fake page is stopped after the sleep:', ms ?? 'never', 'ms')
+      const ms = await until(async () => (await url()).includes('blocked.html'), 20000); say(ms !== null && ms < 4000, 'a fake page is stopped after the sleep:', ms ?? 'never', 'ms')
     }
   }
-} finally { p.kill(); web.close() }
+} finally { busy?.kill(); p.kill(); web.close() }
 console.log(bad ? `${bad} FAILED` : 'ALL OK')
 process.exit(bad ? 1 : 0)
